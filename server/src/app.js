@@ -3,6 +3,8 @@ import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import morgan from 'morgan';
+import { notFound } from './middleware/notFound.js';
+import { errorHandler } from './middleware/errorHandler.js';
 
 // Builds the Express app without starting a server, so tests can import it
 const app = express();
@@ -33,5 +35,9 @@ if (process.env.NODE_ENV === 'development') {
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
 });
+
+// Must come after all routes
+app.use(notFound);
+app.use(errorHandler);
 
 export default app;
