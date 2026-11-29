@@ -4,6 +4,8 @@ Build in vertical slices: get each feature working end-to-end (DB → API → UI
 
 Time estimates assume ~2 hours/day. Adjust freely — it's practice.
 
+> 📂 **Detailed subtasks:** each phase below is broken into numbered subtasks, each with the files it touches, its steps and a "done when" check, in [roadmap/](roadmap/README.md). This page is the high-level summary.
+
 ---
 
 ## Phase 0 — Setup (Day 1)
