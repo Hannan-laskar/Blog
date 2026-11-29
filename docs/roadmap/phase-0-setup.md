@@ -53,13 +53,14 @@
 - **Done when:** `.env` files are ignored by git, and the `.env.example` files are committed.
 
 ### 0.6 — Linting and formatting
-- **Files:** `.prettierrc`, `server/eslint.config.js`, `client/eslint.config.js`
+- **Files:** `.prettierrc`, `.gitattributes`, `server/eslint.config.js`, `client/.oxlintrc.json`, `.vscode/settings.json`
 - **Steps:**
   1. Add a root `.prettierrc` (e.g. `{ "singleQuote": true, "semi": true, "printWidth": 100 }`)
-  2. Install ESLint in `server/` (`npm init @eslint/config`); Vite already includes it for `client/`
-  3. Add `"lint": "eslint ."` scripts
-  4. Turn on "format on save" in VS Code
-- **Done when:** `npm run lint` passes in both folders.
+  2. Install ESLint in `server/` with `@eslint/js`, `globals` and `eslint-config-prettier`. For `client/`, Vite now sets up **oxlint** (`.oxlintrc.json`), so keep it.
+  3. Install Prettier in both apps; add `lint`, `format` and `format:check` scripts
+  4. Add `.gitattributes` (`* text=auto eol=lf`) for consistent line endings
+  5. Turn on "format on save" in `.vscode/settings.json`
+- **Done when:** `npm run lint` and `npm run format:check` pass in both folders.
 
 ### 0.7 — Connect frontend to backend
 - **Files:** `client/vite.config.js`, `server/src/server.js`, `client/src/App.jsx`
