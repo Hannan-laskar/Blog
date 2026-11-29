@@ -17,6 +17,7 @@ Read them in order. Each file covers one area, and the roadmap (`08`) ties them 
 | 07 | [Frontend Plan](07-frontend-plan.md) | Pages, components, routing, state management |
 | 08 | [Development Roadmap](08-roadmap.md) | Step-by-step phases with checklists |
 | 09 | [Testing & Deployment](09-testing-and-deployment.md) | Testing strategy, deployment to free hosting |
+| 📂 | [Roadmap Subtasks](roadmap/README.md) | Every phase broken into numbered subtasks with steps and "done when" checks |
 
 ## Learning Goals
 
