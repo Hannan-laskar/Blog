@@ -7,17 +7,7 @@ import { getErrorMessage, getFieldErrors } from '../../api/axios.js';
 import { loginSchema } from './schemas.js';
 import Input from '../../components/ui/Input.jsx';
 import Button from '../../components/ui/Button.jsx';
-
-/**
- * Where to go after logging in. ProtectedRoute (2.18) sends users here with
- * state.from = the page they tried to open. Only same-site paths are allowed,
- * so a crafted link can't redirect to another website.
- */
-const getRedirectPath = (state) => {
-  const from = state?.from;
-  const path = typeof from === 'string' ? from : from && `${from.pathname}${from.search || ''}`;
-  return path && path.startsWith('/') && !path.startsWith('//') ? path : '/';
-};
+import { getRedirectPath } from '../../utils/redirect.js';
 
 function LoginForm() {
   const { login } = useAuth();

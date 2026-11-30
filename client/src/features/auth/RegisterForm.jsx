@@ -1,16 +1,18 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../hooks/useAuth.js';
 import { getErrorMessage, getFieldErrors } from '../../api/axios.js';
 import { registerSchema } from './schemas.js';
 import Input from '../../components/ui/Input.jsx';
 import Button from '../../components/ui/Button.jsx';
+import { getRedirectPath } from '../../utils/redirect.js';
 
 function RegisterForm() {
   const { register: registerUser } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const {
     register,
@@ -28,7 +30,8 @@ function RegisterForm() {
       // confirmPassword is only for the form, so it isn't sent
       const user = await registerUser({ name, email, password });
       toast.success(`Welcome, ${user.name}!`);
-      navigate('/', { replace: true });
+      // Same destination GuestRoute uses once the user is set
+      navigate(getRedirectPath(location.state), { replace: true });
     } catch (err) {
       const status = err.response?.status;
       const fieldErrors = getFieldErrors(err);
