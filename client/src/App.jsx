@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import axios from 'axios';
+import { api } from './api/axios.js';
 
 function App() {
   const [status, setStatus] = useState('checking...');
 
   useEffect(() => {
-    axios
-      .get(`${import.meta.env.VITE_API_URL}/health`)
+    api
+      .get('/health')
       .then((res) => setStatus(res.data.status))
       .catch(() => setStatus('unreachable'));
   }, []);
