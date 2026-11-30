@@ -1,12 +1,15 @@
 import { Link } from 'react-router-dom';
+import RegisterForm from '../features/auth/RegisterForm.jsx';
 
-// Placeholder. The registration form arrives in 2.15.
 function RegisterPage() {
   return (
     <section className="mx-auto max-w-md">
-      <h1 className="text-3xl">Create an account</h1>
-      <p className="mt-2 text-gray-600">The registration form arrives in subtask 2.15.</p>
-      <p className="mt-6 text-sm text-gray-600">
+      <div className="rounded-2xl bg-white p-8 shadow-sm ring-1 ring-gray-200">
+        <h1 className="text-2xl">Create an account</h1>
+        <p className="mt-1 mb-6 text-sm text-gray-600">Start writing and sharing your posts.</p>
+        <RegisterForm />
+      </div>
+      <p className="mt-6 text-center text-sm text-gray-600">
         Already have an account? <Link to="/login">Log in</Link>
       </p>
     </section>
