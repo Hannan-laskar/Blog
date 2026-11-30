@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { User } from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
-import { sendTokenCookie } from '../utils/generateToken.js';
+import { sendTokenCookie, clearTokenCookie } from '../utils/generateToken.js';
 
 // Same message for "no such email" and "wrong password", so the response
 // doesn't reveal which emails are registered
@@ -53,4 +53,17 @@ export const login = async (req, res) => {
 
   sendTokenCookie(res, user._id);
   res.json({ success: true, data: user });
+};
+
+// GET /api/auth/me (protected)
+// The frontend calls this on page load to find out who is logged in
+export const getMe = (req, res) => {
+  res.json({ success: true, data: req.user });
+};
+
+// POST /api/auth/logout
+// Not protected: an expired or invalid cookie should still be clearable
+export const logout = (req, res) => {
+  clearTokenCookie(res);
+  res.json({ success: true, message: 'Logged out' });
 };
