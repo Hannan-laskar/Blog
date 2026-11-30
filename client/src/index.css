@@ -1,11 +1,42 @@
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+@import 'tailwindcss';
+
+/*
+ * Project theme. Tailwind v4 is configured in CSS: every variable here
+ * becomes utility classes, e.g. --color-brand-600 -> bg-brand-600, text-brand-600.
+ */
+@theme {
+  /* System fonts: fast, no download needed */
+  --font-sans: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  /* Brand colour (indigo-like). Use 600 for buttons/links, 700 for hover. */
+  --color-brand-50: oklch(96.2% 0.018 272.3);
+  --color-brand-100: oklch(93% 0.034 272.8);
+  --color-brand-200: oklch(87% 0.065 274);
+  --color-brand-500: oklch(58.5% 0.233 277.1);
+  --color-brand-600: oklch(51.1% 0.262 276.97);
+  --color-brand-700: oklch(45.7% 0.24 277.02);
+  --color-brand-900: oklch(35.9% 0.144 278.7);
 }
 
-body {
-  margin: 0;
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
-  line-height: 1.5;
+/* Centred page container: <div class="container">…</div> */
+@utility container {
+  margin-inline: auto;
+  padding-inline: 1rem;
+  max-width: 72rem;
+}
+
+@layer base {
+  body {
+    @apply bg-gray-50 text-gray-900 antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-bold tracking-tight text-gray-900;
+  }
+
+  a {
+    @apply text-brand-600 hover:text-brand-700;
+  }
 }
