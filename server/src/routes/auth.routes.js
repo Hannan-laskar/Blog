@@ -3,12 +3,14 @@ import { register, login, getMe, logout } from '../controllers/auth.controller.j
 import { registerRules, loginRules } from '../validators/auth.validators.js';
 import { validate } from '../middleware/validate.js';
 import { protect } from '../middleware/auth.js';
+import { authLimiter } from '../middleware/rateLimiter.js';
 
 // Mounted at /api/auth
 const router = Router();
 
-router.post('/register', registerRules, validate, register);
-router.post('/login', loginRules, validate, login);
+// authLimiter runs first, so even invalid requests count towards the limit
+router.post('/register', authLimiter, registerRules, validate, register);
+router.post('/login', authLimiter, loginRules, validate, login);
 router.post('/logout', logout);
 router.get('/me', protect, getMe);
 
