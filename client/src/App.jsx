@@ -1,21 +1,34 @@
-import { useEffect, useState } from 'react';
-import axios from 'axios';
+import { Routes, Route } from 'react-router-dom';
+import Layout from './components/layout/Layout.jsx';
+import ProtectedRoute from './components/routing/ProtectedRoute.jsx';
+import GuestRoute from './components/routing/GuestRoute.jsx';
+import HomePage from './pages/HomePage.jsx';
+import LoginPage from './pages/LoginPage.jsx';
+import RegisterPage from './pages/RegisterPage.jsx';
+import DashboardPage from './pages/DashboardPage.jsx';
+import NotFoundPage from './pages/NotFoundPage.jsx';
 
 function App() {
-  const [status, setStatus] = useState('checking...');
-
-  useEffect(() => {
-    axios
-      .get(`${import.meta.env.VITE_API_URL}/health`)
-      .then((res) => setStatus(res.data.status))
-      .catch(() => setStatus('unreachable'));
-  }, []);
-
   return (
-    <main>
-      <h1>MERN Blog</h1>
-      <p>API status: {status}</p>
-    </main>
+    <Routes>
+      {/* Every page shares the navbar and footer from Layout */}
+      <Route element={<Layout />}>
+        <Route path="/" element={<HomePage />} />
+
+        {/* Logged-out users only */}
+        <Route element={<GuestRoute />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+        </Route>
+
+        {/* Logged-in users only */}
+        <Route element={<ProtectedRoute />}>
+          <Route path="/dashboard" element={<DashboardPage />} />
+        </Route>
+
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
   );
 }
 

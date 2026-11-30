@@ -1,3 +1,5 @@
+import { ApiError } from '../utils/ApiError.js';
+
 // Central error handler: turns any error into a consistent JSON response.
 // Express recognises it as an error handler because it takes 4 arguments,
 // so `next` must stay in the signature even though it's unused.
@@ -53,6 +55,8 @@ export const errorHandler = (err, req, res, next) => {
   res.status(statusCode).json({
     success: false,
     message,
+    // Field-level errors from validation, if any (ApiError only)
+    ...(err instanceof ApiError && err.errors && { errors: err.errors }),
     ...(!isProduction && { stack: err.stack }),
   });
 };
