@@ -110,35 +110,84 @@ export const getPostBySlug = async (req, res) => {
   res.json({ success: true, data: post });
 };
 
+/**
+ * Saves the post, giving it a fresh unique slug first when `newSlug` is true.
+ * generateUniqueSlug checks before saving, so two posts with the same title
+ * saved at the same moment can still clash on the unique index: retry with a
+ * new slug a couple of times before giving up.
+ */
+const saveWithSlug = async (post, newSlug) => {
+  for (let attempt = 1; ; attempt++) {
+    if (newSlug) post.slug = await generateUniqueSlug(post.title, post._id);
+    try {
+      return await post.save();
+    } catch (err) {
+      if (!newSlug || !isSlugClash(err) || attempt >= 3) throw err;
+    }
+  }
+};
+
+// Author and category as shown in a single-post response
+const populatePost = (post) =>
+  post.populate([
+    { path: 'author', select: AUTHOR_FIELDS },
+    { path: 'category', select: CATEGORY_FIELDS },
+  ]);
+
 // POST /api/posts
 export const createPost = async (req, res) => {
   const data = pickEditable(req.body);
   await assertCategoryExists(data.category);
 
-  data.author = req.user._id;
+  const post = new Post({ ...data, author: req.user._id });
   // No excerpt given (or only spaces): make one from the content
-  if (!data.excerpt) data.excerpt = makeExcerpt(data.content);
-  data.readingTime = calcReadingTime(data.content);
-  if (data.status === 'published') data.publishedAt = new Date();
+  if (!post.excerpt) post.excerpt = makeExcerpt(post.content);
+  post.readingTime = calcReadingTime(post.content);
+  if (post.status === 'published') post.publishedAt = new Date();
 
-  // generateUniqueSlug checks before saving, so two posts with the same title
-  // created at the same moment can still clash on the unique index. Retry
-  // with a fresh slug a couple of times before giving up.
-  let post;
-  for (let attempt = 1; ; attempt++) {
-    data.slug = await generateUniqueSlug(data.title);
-    try {
-      post = await Post.create(data);
-      break;
-    } catch (err) {
-      if (!isSlugClash(err) || attempt >= 3) throw err;
-    }
-  }
-
-  await post.populate([
-    { path: 'author', select: AUTHOR_FIELDS },
-    { path: 'category', select: CATEGORY_FIELDS },
-  ]);
+  await saveWithSlug(post, true);
+  await populatePost(post);
 
   res.status(201).json({ success: true, data: post });
+};
+
+// PATCH /api/posts/:id (protect)
+export const updatePost = async (req, res) => {
+  // An invalid id is a CastError, which errorHandler turns into a 404
+  const post = await Post.findById(req.params.id);
+  if (!post) throw new ApiError(404, 'Post not found');
+
+  if (!post.author.equals(req.user._id) && req.user.role !== 'admin') {
+    throw new ApiError(403, 'You can only edit your own posts');
+  }
+
+  const data = pickEditable(req.body);
+  if (data.category !== undefined) await assertCategoryExists(data.category);
+
+  const titleChanged = data.title !== undefined && data.title !== post.title;
+  const contentChanged = data.content !== undefined && data.content !== post.content;
+  // An excerpt equal to the one generated from the old content was never
+  // written by hand, so it should follow the content
+  const excerptWasGenerated = post.excerpt === makeExcerpt(post.content);
+
+  post.set(data);
+
+  if (contentChanged) post.readingTime = calcReadingTime(post.content);
+  // Regenerate when cleared (""), or when the content changed and the
+  // excerpt wasn't written by hand (and isn't being set now)
+  if (
+    data.excerpt === '' ||
+    (contentChanged && data.excerpt === undefined && excerptWasGenerated)
+  ) {
+    post.excerpt = makeExcerpt(post.content);
+  }
+  // Only the first publish counts: unpublishing and republishing keeps the
+  // original date
+  if (post.status === 'published' && !post.publishedAt) post.publishedAt = new Date();
+
+  // A new title means a new slug (and URL); the old slug stops working
+  await saveWithSlug(post, titleChanged);
+  await populatePost(post);
+
+  res.json({ success: true, data: post });
 };
