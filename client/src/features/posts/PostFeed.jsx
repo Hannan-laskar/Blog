@@ -20,10 +20,11 @@ const readPage = (searchParams) => {
  * Used by the home, category and tag pages.
  *
  * @param {{ filters?: { category?: string, tag?: string, author?: string },
- *   emptyMessage: string, notFound?: React.ReactNode }} props
+ *   emptyMessage: string, notFound?: React.ReactNode, narrow?: boolean }} props
  *   `notFound` is shown instead when the API answers 404 (an unknown category).
+ *   `narrow` is passed to PostList, for a feed beside a sidebar.
  */
-function PostFeed({ filters = {}, emptyMessage, notFound = null }) {
+function PostFeed({ filters = {}, emptyMessage, notFound = null, narrow = false }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const page = readPage(searchParams);
 
@@ -80,6 +81,7 @@ function PostFeed({ filters = {}, emptyMessage, notFound = null }) {
           isLoading={showSkeletons}
           skeletonCount={PAGE_SIZE}
           emptyMessage={emptyMessage}
+          narrow={narrow}
         />
       </div>
       <Pagination page={page} totalPages={totalPages} onPageChange={goToPage} />

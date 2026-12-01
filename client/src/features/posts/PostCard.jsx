@@ -46,9 +46,12 @@ function PostCard({ post }) {
 
       <div className="flex flex-1 flex-col p-5">
         {post.category && (
-          <span className="mb-2 self-start rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-700">
+          <Link
+            to={`/category/${post.category.slug}`}
+            className="mb-2 self-start rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-700 hover:bg-brand-100 hover:text-brand-800"
+          >
             {post.category.name}
-          </span>
+          </Link>
         )}
 
         <h2 className="text-lg leading-snug">

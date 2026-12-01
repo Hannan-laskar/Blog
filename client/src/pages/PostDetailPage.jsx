@@ -82,9 +82,12 @@ function PostDetailPage() {
 
       <header>
         {post.category && (
-          <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-700">
+          <Link
+            to={`/category/${post.category.slug}`}
+            className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-700 hover:bg-brand-100 hover:text-brand-800"
+          >
             {post.category.name}
-          </span>
+          </Link>
         )}
         <h1 className="mt-3 text-3xl leading-tight sm:text-4xl">{post.title}</h1>
 
@@ -127,8 +130,13 @@ function PostDetailPage() {
       {post.tags.length > 0 && (
         <ul className="mt-10 flex flex-wrap gap-2" aria-label="Tags">
           {post.tags.map((tag) => (
-            <li key={tag} className="rounded-full bg-gray-100 px-3 py-1 text-sm text-gray-700">
-              #{tag}
+            <li key={tag}>
+              <Link
+                to={`/tag/${encodeURIComponent(tag)}`}
+                className="block rounded-full bg-gray-100 px-3 py-1 text-sm text-gray-700 hover:bg-gray-200 hover:text-gray-900"
+              >
+                #{tag}
+              </Link>
             </li>
           ))}
         </ul>
