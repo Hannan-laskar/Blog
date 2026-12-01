@@ -3,8 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { usePosts } from './hooks.js';
 import PostList from './PostList.jsx';
 import Pagination from '../../components/ui/Pagination.jsx';
-import Button from '../../components/ui/Button.jsx';
-import { getErrorMessage } from '../../api/axios.js';
+import ErrorState from '../../components/ui/ErrorState.jsx';
 
 // 9 fills three rows of the 3-column grid
 const PAGE_SIZE = 9;
@@ -59,14 +58,7 @@ function PostFeed({ filters = {}, emptyMessage, notFound = null, narrow = false 
 
   if (isError) {
     if (notFound && error.response?.status === 404) return notFound;
-    return (
-      <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-6 text-center">
-        <p className="text-red-800">Couldn&apos;t load posts: {getErrorMessage(error)}</p>
-        <Button variant="secondary" className="mt-4" onClick={() => refetch()}>
-          Try again
-        </Button>
-      </div>
-    );
+    return <ErrorState what="posts" error={error} onRetry={refetch} variant="box" />;
   }
 
   return (

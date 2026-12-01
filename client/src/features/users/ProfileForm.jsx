@@ -9,6 +9,7 @@ import Button from '../../components/ui/Button.jsx';
 import Avatar from '../../components/ui/Avatar.jsx';
 import { useUpdateProfile } from './hooks.js';
 import { MAX_BIO_LENGTH, profileSchema, toProfileValues } from './schemas.js';
+import FormError from '../../components/ui/FormError.jsx';
 
 /** Name, bio and avatar URL of the logged-in user. */
 function ProfileForm() {
@@ -52,14 +53,7 @@ function ProfileForm() {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
-      {errors.root?.server && (
-        <div
-          role="alert"
-          className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200"
-        >
-          {errors.root.server.message}
-        </div>
-      )}
+      <FormError message={errors.root?.server?.message} />
 
       <div className="flex items-center gap-4">
         <Avatar user={{ name, avatar: avatarIsUrl ? avatar.trim() : '' }} size="lg" />

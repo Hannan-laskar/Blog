@@ -8,6 +8,7 @@ import Input from '../../components/ui/Input.jsx';
 import Button from '../../components/ui/Button.jsx';
 import TagInput from '../../components/ui/TagInput.jsx';
 import MarkdownRenderer from '../../components/MarkdownRenderer.jsx';
+import FormError from '../../components/ui/FormError.jsx';
 
 const FIELD =
   'block w-full rounded-lg border bg-white px-3 py-2 text-gray-900 shadow-xs focus:ring-2 focus:outline-none disabled:bg-gray-100';
@@ -96,14 +97,7 @@ function PostEditor({ initialValues, onSubmit, isSubmitting = false, onDirtyChan
 
   return (
     <form noValidate onSubmit={(e) => e.preventDefault()} className="space-y-6">
-      {errors.root?.server && (
-        <div
-          role="alert"
-          className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200"
-        >
-          {errors.root.server.message}
-        </div>
-      )}
+      <FormError message={errors.root?.server?.message} />
 
       <Input
         label="Title"

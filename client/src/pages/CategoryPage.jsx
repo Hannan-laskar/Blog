@@ -1,16 +1,11 @@
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useCategories } from '../features/posts/hooks.js';
 import PostFeed from '../features/posts/PostFeed.jsx';
+import PageMessage from '../components/ui/PageMessage.jsx';
 
 function CategoryNotFound() {
   return (
-    <div className="py-16 text-center">
-      <h1 className="text-2xl">Category not found</h1>
-      <p className="mt-2 text-gray-600">There&apos;s no category at this address.</p>
-      <Link to="/" className="mt-6 inline-block font-medium">
-        ← Back to home
-      </Link>
-    </div>
+    <PageMessage title="Category not found">There&apos;s no category at this address.</PageMessage>
   );
 }
 

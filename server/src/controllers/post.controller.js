@@ -2,6 +2,7 @@ import { Category } from '../models/Category.js';
 import { Comment } from '../models/Comment.js';
 import { Post } from '../models/Post.js';
 import { ApiError } from '../utils/ApiError.js';
+import { checkOwnership } from '../utils/ownership.js';
 import { getPagination, paginationInfo } from '../utils/pagination.js';
 import {
   calcReadingTime,
@@ -193,9 +194,7 @@ const findPostToChange = async (req, action) => {
   const post = await Post.findById(req.params.id);
   if (!post) throw new ApiError(404, 'Post not found');
 
-  if (!post.author.equals(req.user._id) && req.user.role !== 'admin') {
-    throw new ApiError(403, `You can only ${action} your own posts`);
-  }
+  checkOwnership(post, req.user, { action, resource: 'posts' });
   return post;
 };
 

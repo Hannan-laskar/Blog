@@ -12,16 +12,16 @@ import Button from '../components/ui/Button.jsx';
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
 import PageSpinner from '../components/ui/PageSpinner.jsx';
 import { getErrorMessage } from '../api/axios.js';
+import ErrorState from '../components/ui/ErrorState.jsx';
+import PageMessage from '../components/ui/PageMessage.jsx';
+import { buttonClass } from '../components/ui/buttonStyles.js';
+import { canManage } from '../utils/permissions.js';
 
 function PostNotFound() {
   return (
-    <section className="py-16 text-center">
-      <h1 className="text-2xl">Post not found</h1>
-      <p className="mt-2 text-gray-600">It may have been deleted, or the link is wrong.</p>
-      <Link to="/" className="mt-6 inline-block font-medium">
-        ← Back to home
-      </Link>
-    </section>
+    <PageMessage title="Post not found">
+      It may have been deleted, or the link is wrong.
+    </PageMessage>
   );
 }
 
@@ -38,18 +38,11 @@ function PostDetailPage() {
   if (isError) {
     // Drafts the viewer can't see also come back as 404
     if (error.response?.status === 404) return <PostNotFound />;
-    return (
-      <div role="alert" className="mx-auto max-w-md py-16 text-center">
-        <p className="text-red-800">Couldn&apos;t load this post: {getErrorMessage(error)}</p>
-        <Button variant="secondary" className="mt-4" onClick={() => refetch()}>
-          Try again
-        </Button>
-      </div>
-    );
+    return <ErrorState what="this post" error={error} onRetry={refetch} />;
   }
 
   // The API also checks this; here it only decides whether to show the buttons
-  const canManage = Boolean(user) && (user.role === 'admin' || post.author?._id === user._id);
+  const canManagePost = canManage(post, user);
   const isDraft = post.status !== 'published';
   const date = post.publishedAt ?? post.createdAt;
 
@@ -107,12 +100,9 @@ function PostDetailPage() {
             </div>
           </div>
 
-          {canManage && (
+          {canManagePost && (
             <div className="flex gap-2">
-              <Link
-                to={`/posts/${post.slug}/edit`}
-                className="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-gray-900 ring-1 ring-gray-300 ring-inset hover:bg-gray-50 hover:text-gray-900"
-              >
+              <Link to={`/posts/${post.slug}/edit`} className={buttonClass('secondary', 'sm')}>
                 Edit
               </Link>
               <Button

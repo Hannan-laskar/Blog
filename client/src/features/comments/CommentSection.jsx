@@ -1,11 +1,11 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth.js';
-import { getErrorMessage } from '../../api/axios.js';
 import Button from '../../components/ui/Button.jsx';
 import Spinner from '../../components/ui/Spinner.jsx';
 import CommentForm from './CommentForm.jsx';
 import CommentItem from './CommentItem.jsx';
 import { useAddComment, useComments } from './hooks.js';
+import ErrorState from '../../components/ui/ErrorState.jsx';
 
 // What goes above the list: the form, or why there isn't one
 function CommentFormArea({ post }) {
@@ -71,12 +71,7 @@ function CommentSection({ post }) {
           <Spinner label="Loading comments" />
         </div>
       ) : isError ? (
-        <div role="alert" className="mt-6 text-center">
-          <p className="text-red-800">Couldn&apos;t load comments: {getErrorMessage(error)}</p>
-          <Button variant="secondary" size="sm" className="mt-3" onClick={() => refetch()}>
-            Try again
-          </Button>
-        </div>
+        <ErrorState what="comments" error={error} onRetry={refetch} variant="inline" />
       ) : data.comments.length === 0 ? (
         <p className="py-8 text-center text-gray-500">
           No comments yet. Be the first to share your thoughts!

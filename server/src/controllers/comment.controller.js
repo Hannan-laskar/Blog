@@ -1,6 +1,7 @@
 import { Comment } from '../models/Comment.js';
 import { Post } from '../models/Post.js';
 import { ApiError } from '../utils/ApiError.js';
+import { checkOwnership } from '../utils/ownership.js';
 import { getPagination, paginationInfo } from '../utils/pagination.js';
 import { canSeeDraft } from '../utils/postHelpers.js';
 
@@ -68,11 +69,7 @@ const findCommentToChange = async (req, { action, adminAllowed }) => {
   const comment = await Comment.findById(req.params.id);
   if (!comment) throw new ApiError(404, 'Comment not found');
 
-  const isOwner = comment.author.equals(req.user._id);
-  const isAdmin = adminAllowed && req.user.role === 'admin';
-  if (!isOwner && !isAdmin) {
-    throw new ApiError(403, `You can only ${action} your own comments`);
-  }
+  checkOwnership(comment, req.user, { action, resource: 'comments', allowAdmin: adminAllowed });
   return comment;
 };
 

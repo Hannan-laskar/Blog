@@ -1,25 +1,14 @@
 import { useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { usePost, useUpdatePost } from '../features/posts/hooks.js';
 import PostEditor from '../features/posts/PostEditor.jsx';
 import { useAuth } from '../hooks/useAuth.js';
 import { useUnsavedChangesWarning } from '../hooks/useUnsavedChangesWarning.js';
 import PageSpinner from '../components/ui/PageSpinner.jsx';
-import Button from '../components/ui/Button.jsx';
-import { getErrorMessage } from '../api/axios.js';
-
-function Message({ title, children }) {
-  return (
-    <section className="py-16 text-center">
-      <h1 className="text-2xl">{title}</h1>
-      <p className="mt-2 text-gray-600">{children}</p>
-      <Link to="/dashboard" className="mt-6 inline-block font-medium">
-        ← Back to dashboard
-      </Link>
-    </section>
-  );
-}
+import ErrorState from '../components/ui/ErrorState.jsx';
+import PageMessage from '../components/ui/PageMessage.jsx';
+import { canManage } from '../utils/permissions.js';
 
 function EditPostPage() {
   const { slug } = useParams();
@@ -36,23 +25,22 @@ function EditPostPage() {
   if (isError) {
     if (error.response?.status === 404) {
       return (
-        <Message title="Post not found">It may have been deleted, or the link is wrong.</Message>
+        <PageMessage linkTo="/dashboard" linkLabel="← Back to dashboard" title="Post not found">
+          It may have been deleted, or the link is wrong.
+        </PageMessage>
       );
     }
-    return (
-      <div role="alert" className="mx-auto max-w-md py-16 text-center">
-        <p className="text-red-800">Couldn&apos;t load this post: {getErrorMessage(error)}</p>
-        <Button variant="secondary" className="mt-4" onClick={() => refetch()}>
-          Try again
-        </Button>
-      </div>
-    );
+    return <ErrorState what="this post" error={error} onRetry={refetch} />;
   }
 
   // An admin can open anyone's published post here; the API makes the final call
-  const canEdit = user.role === 'admin' || post.author?._id === user._id;
+  const canEdit = canManage(post, user);
   if (!canEdit) {
-    return <Message title="Not your post">You can only edit posts you wrote.</Message>;
+    return (
+      <PageMessage linkTo="/dashboard" linkLabel="← Back to dashboard" title="Not your post">
+        You can only edit posts you wrote.
+      </PageMessage>
+    );
   }
 
   const handleSubmit = async (data) => {

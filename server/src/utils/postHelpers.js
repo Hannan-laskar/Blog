@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import slugify from 'slugify';
 import { Post } from '../models/Post.js';
+import { isOwner } from './ownership.js';
 
 const MAX_SLUG_LENGTH = 80;
 const WORDS_PER_MINUTE = 200;
@@ -92,12 +93,6 @@ export const calcReadingTime = (content) => {
 
 /**
  * Whether `user` may see `post` even when it isn't published: its author or
- * an admin. Works with `post.author` populated or as a plain id, and with a
- * deleted author (null).
+ * an admin.
  */
-export const canSeeDraft = (post, user) => {
-  if (!user) return false;
-  if (user.role === 'admin') return true;
-  const authorId = post.author?._id ?? post.author;
-  return Boolean(authorId?.equals(user._id));
-};
+export const canSeeDraft = (post, user) => user?.role === 'admin' || isOwner(post, user);

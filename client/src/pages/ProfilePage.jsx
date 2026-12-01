@@ -4,18 +4,15 @@ import { useAuth } from '../hooks/useAuth.js';
 import { useUserProfile } from '../features/users/hooks.js';
 import PostFeed from '../features/posts/PostFeed.jsx';
 import Avatar from '../components/ui/Avatar.jsx';
-import Button from '../components/ui/Button.jsx';
-import { getErrorMessage } from '../api/axios.js';
+import ErrorState from '../components/ui/ErrorState.jsx';
+import PageMessage from '../components/ui/PageMessage.jsx';
+import { buttonClass } from '../components/ui/buttonStyles.js';
 
 function AuthorNotFound() {
   return (
-    <section className="py-16 text-center">
-      <h1 className="text-2xl">Author not found</h1>
-      <p className="mt-2 text-gray-600">This account doesn&apos;t exist or is no longer active.</p>
-      <Link to="/" className="mt-6 inline-block font-medium">
-        ← Back to home
-      </Link>
-    </section>
+    <PageMessage title="Author not found">
+      This account doesn&apos;t exist or is no longer active.
+    </PageMessage>
   );
 }
 
@@ -40,14 +37,7 @@ function ProfilePage() {
 
   if (isError) {
     if (error.response?.status === 404) return <AuthorNotFound />;
-    return (
-      <div role="alert" className="mx-auto max-w-md py-16 text-center">
-        <p className="text-red-800">Couldn&apos;t load this profile: {getErrorMessage(error)}</p>
-        <Button variant="secondary" className="mt-4" onClick={() => refetch()}>
-          Try again
-        </Button>
-      </div>
-    );
+    return <ErrorState what="this profile" error={error} onRetry={refetch} />;
   }
 
   const isMe = user?._id === id;
@@ -64,10 +54,7 @@ function ProfilePage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h1 className="text-3xl break-words">{profile.name}</h1>
                 {isMe && (
-                  <Link
-                    to="/settings"
-                    className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-gray-900 ring-1 ring-gray-300 ring-inset hover:bg-gray-50 hover:text-gray-900"
-                  >
+                  <Link to="/settings" className={buttonClass('secondary', 'sm')}>
                     Edit profile
                   </Link>
                 )}

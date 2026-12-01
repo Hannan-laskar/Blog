@@ -8,6 +8,7 @@ import AuthorLink from '../users/AuthorLink.jsx';
 import ConfirmDialog from '../../components/ui/ConfirmDialog.jsx';
 import CommentForm from './CommentForm.jsx';
 import { useDeleteComment, useUpdateComment } from './hooks.js';
+import { canManage, isOwner } from '../../utils/permissions.js';
 
 // Text-style buttons for the comment's actions
 const ACTION =
@@ -23,8 +24,8 @@ function CommentItem({ comment, postId }) {
 
   // The API also checks these; here they only decide which buttons to show.
   // Admins may delete anyone's comment but not edit it.
-  const isOwner = Boolean(user) && comment.author?._id === user._id;
-  const canDelete = isOwner || user?.role === 'admin';
+  const canEdit = isOwner(comment, user);
+  const canDelete = canManage(comment, user);
 
   const created = new Date(comment.createdAt);
   // A new comment's createdAt and updatedAt are the same moment
@@ -78,9 +79,9 @@ function CommentItem({ comment, postId }) {
             {/* Plain text, not Markdown; keep the line breaks people typed */}
             <p className="mt-1 whitespace-pre-line break-words text-gray-800">{comment.content}</p>
 
-            {(isOwner || canDelete) && (
+            {(canEdit || canDelete) && (
               <div className="mt-2 flex gap-4">
-                {isOwner && (
+                {canEdit && (
                   <button type="button" className={ACTION} onClick={() => setEditing(true)}>
                     Edit
                   </button>
