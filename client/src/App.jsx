@@ -7,6 +7,8 @@ import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
 import PostDetailPage from './pages/PostDetailPage.jsx';
+import CategoryPage from './pages/CategoryPage.jsx';
+import TagPage from './pages/TagPage.jsx';
 import CreatePostPage from './pages/CreatePostPage.jsx';
 import EditPostPage from './pages/EditPostPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
@@ -18,6 +20,8 @@ function App() {
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/posts/:slug" element={<PostDetailPage />} />
+        <Route path="/category/:slug" element={<CategoryPage />} />
+        <Route path="/tag/:tag" element={<TagPage />} />
 
         {/* Logged-out users only */}
         <Route element={<GuestRoute />}>
