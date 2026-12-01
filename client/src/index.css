@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@plugin '@tailwindcss/typography';
 
 /*
  * Project theme. Tailwind v4 is configured in CSS: every variable here

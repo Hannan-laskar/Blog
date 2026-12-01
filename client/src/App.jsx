@@ -6,6 +6,9 @@ import HomePage from './pages/HomePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
+import PostDetailPage from './pages/PostDetailPage.jsx';
+import CreatePostPage from './pages/CreatePostPage.jsx';
+import EditPostPage from './pages/EditPostPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
 function App() {
@@ -14,6 +17,7 @@ function App() {
       {/* Every page shares the navbar and footer from Layout */}
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
+        <Route path="/posts/:slug" element={<PostDetailPage />} />
 
         {/* Logged-out users only */}
         <Route element={<GuestRoute />}>
@@ -24,6 +28,8 @@ function App() {
         {/* Logged-in users only */}
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/posts/new" element={<CreatePostPage />} />
+          <Route path="/posts/:slug/edit" element={<EditPostPage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

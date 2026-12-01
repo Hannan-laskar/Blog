@@ -1,0 +1,212 @@
+import { Category } from '../models/Category.js';
+import { Post } from '../models/Post.js';
+import { ApiError } from '../utils/ApiError.js';
+import { calcReadingTime, generateUniqueSlug, makeExcerpt } from '../utils/postHelpers.js';
+
+// The only fields a client may set. Everything else (author, slug, likes,
+// views, ...) is set by the server.
+const EDITABLE_FIELDS = ['title', 'content', 'excerpt', 'coverImage', 'category', 'tags', 'status'];
+
+// What a post response shows about its author and category
+const AUTHOR_FIELDS = 'name avatar';
+const CATEGORY_FIELDS = 'name slug';
+
+// Copy only the allowed fields that are present in the body
+const pickEditable = (body) =>
+  Object.fromEntries(EDITABLE_FIELDS.filter((f) => body[f] !== undefined).map((f) => [f, body[f]]));
+
+// The validator checks the id's format; this checks that the category exists
+const assertCategoryExists = async (categoryId) => {
+  if (categoryId && !(await Category.exists({ _id: categoryId }))) {
+    throw new ApiError(400, 'Validation failed', [
+      { field: 'category', message: 'Category does not exist' },
+    ]);
+  }
+};
+
+const DEFAULT_LIMIT = 10;
+const MAX_LIMIT = 50;
+
+// A whole number from a query string value, or the fallback. Anything that
+// isn't a plain string of digits (?page=abc, ?page[]=2, ?page=1.5) is ignored.
+const toPositiveInt = (value, fallback) =>
+  typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : fallback;
+
+/** page >= 1 and limit 1-50 (default 10) from ?page=&limit= */
+const getPagination = (query) => {
+  const page = Math.max(1, toPositiveInt(query.page, 1));
+  const limit = Math.min(MAX_LIMIT, Math.max(1, toPositiveInt(query.limit, DEFAULT_LIMIT)));
+  return { page, limit, skip: (page - 1) * limit };
+};
+
+const isSlugClash = (err) => err?.code === 11000 && 'slug' in (err.keyPattern || {});
+
+/**
+ * Sends one page of posts matching `filter`, plus pagination info. Shared by
+ * the post lists. `sortField` is newest first, with _id breaking ties so no
+ * post appears on two pages or on none.
+ */
+const sendPostPage = async (req, res, filter, sortField) => {
+  const { page, limit, skip } = getPagination(req.query);
+
+  const [posts, total] = await Promise.all([
+    Post.find(filter)
+      .sort({ [sortField]: -1, _id: -1 })
+      .skip(skip)
+      .limit(limit)
+      // Lists only need the excerpt, not the full content
+      .select('-content -__v')
+      .populate('author', AUTHOR_FIELDS)
+      .populate('category', CATEGORY_FIELDS)
+      .lean(),
+    Post.countDocuments(filter),
+  ]);
+
+  res.json({
+    success: true,
+    data: posts,
+    pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+  });
+};
+
+// GET /api/posts?page=&limit=
+export const getPosts = (req, res) =>
+  sendPostPage(req, res, { status: 'published' }, 'publishedAt');
+
+const STATUSES = ['draft', 'published'];
+
+// GET /api/posts/me?status=&page=&limit= (protect)
+// The logged-in user's posts, drafts included, most recently edited first
+export const getMyPosts = (req, res) => {
+  const { status } = req.query;
+  if (status !== undefined && !STATUSES.includes(status)) {
+    throw new ApiError(400, 'Validation failed', [
+      { field: 'status', message: 'Status must be draft or published' },
+    ]);
+  }
+
+  const filter = { author: req.user._id, ...(status && { status }) };
+  return sendPostPage(req, res, filter, 'updatedAt');
+};
+
+// Whether `user` may see `post` even when it isn't published
+const canSeeDraft = (post, user) =>
+  // author is null if the account was deleted
+  Boolean(user) && (user.role === 'admin' || Boolean(post.author?._id.equals(user._id)));
+
+// GET /api/posts/:slug (optionalAuth)
+export const getPostBySlug = async (req, res) => {
+  const post = await Post.findOne({ slug: req.params.slug.toLowerCase() })
+    .select('-__v')
+    .populate('author', `${AUTHOR_FIELDS} bio`)
+    .populate('category', CATEGORY_FIELDS)
+    .lean();
+
+  // A draft gets the same 404 as a missing post, so others can't tell it exists
+  if (!post || (post.status !== 'published' && !canSeeDraft(post, req.user))) {
+    throw new ApiError(404, 'Post not found');
+  }
+
+  res.json({ success: true, data: post });
+};
+
+/**
+ * Saves the post, giving it a fresh unique slug first when `newSlug` is true.
+ * generateUniqueSlug checks before saving, so two posts with the same title
+ * saved at the same moment can still clash on the unique index: retry with a
+ * new slug a couple of times before giving up.
+ */
+const saveWithSlug = async (post, newSlug) => {
+  for (let attempt = 1; ; attempt++) {
+    if (newSlug) post.slug = await generateUniqueSlug(post.title, post._id);
+    try {
+      return await post.save();
+    } catch (err) {
+      if (!newSlug || !isSlugClash(err) || attempt >= 3) throw err;
+    }
+  }
+};
+
+// Author and category as shown in a single-post response
+const populatePost = (post) =>
+  post.populate([
+    { path: 'author', select: AUTHOR_FIELDS },
+    { path: 'category', select: CATEGORY_FIELDS },
+  ]);
+
+// POST /api/posts
+export const createPost = async (req, res) => {
+  const data = pickEditable(req.body);
+  await assertCategoryExists(data.category);
+
+  const post = new Post({ ...data, author: req.user._id });
+  // No excerpt given (or only spaces): make one from the content
+  if (!post.excerpt) post.excerpt = makeExcerpt(post.content);
+  post.readingTime = calcReadingTime(post.content);
+  if (post.status === 'published') post.publishedAt = new Date();
+
+  await saveWithSlug(post, true);
+  await populatePost(post);
+
+  res.status(201).json({ success: true, data: post });
+};
+
+/**
+ * Loads the post in req.params.id for a change by the logged-in user: 404 if
+ * it doesn't exist, 403 unless the user is its author or an admin.
+ */
+const findPostToChange = async (req, action) => {
+  // An invalid id is a CastError, which errorHandler turns into a 404
+  const post = await Post.findById(req.params.id);
+  if (!post) throw new ApiError(404, 'Post not found');
+
+  if (!post.author.equals(req.user._id) && req.user.role !== 'admin') {
+    throw new ApiError(403, `You can only ${action} your own posts`);
+  }
+  return post;
+};
+
+// PATCH /api/posts/:id (protect)
+export const updatePost = async (req, res) => {
+  const post = await findPostToChange(req, 'edit');
+
+  const data = pickEditable(req.body);
+  if (data.category !== undefined) await assertCategoryExists(data.category);
+
+  const titleChanged = data.title !== undefined && data.title !== post.title;
+  const contentChanged = data.content !== undefined && data.content !== post.content;
+  // An excerpt equal to the one generated from the old content was never
+  // written by hand, so it should follow the content
+  const excerptWasGenerated = post.excerpt === makeExcerpt(post.content);
+
+  post.set(data);
+
+  if (contentChanged) post.readingTime = calcReadingTime(post.content);
+  // Regenerate when cleared (""), or when the content changed and the
+  // excerpt wasn't written by hand (and isn't being set now)
+  if (
+    data.excerpt === '' ||
+    (contentChanged && data.excerpt === undefined && excerptWasGenerated)
+  ) {
+    post.excerpt = makeExcerpt(post.content);
+  }
+  // Only the first publish counts: unpublishing and republishing keeps the
+  // original date
+  if (post.status === 'published' && !post.publishedAt) post.publishedAt = new Date();
+
+  // A new title means a new slug (and URL); the old slug stops working
+  await saveWithSlug(post, titleChanged);
+  await populatePost(post);
+
+  res.json({ success: true, data: post });
+};
+
+// DELETE /api/posts/:id (protect)
+export const deletePost = async (req, res) => {
+  const post = await findPostToChange(req, 'delete');
+
+  // TODO: delete comments (Phase 4)
+  await post.deleteOne();
+
+  res.json({ success: true, message: 'Post deleted' });
+};

@@ -35,6 +35,27 @@ export const protect = async (req, res, next) => {
 };
 
 /**
+ * Like protect, but never rejects: sets req.user when the request has a valid
+ * cookie for an active user, and otherwise carries on as a guest. For public
+ * routes that show more to some users (e.g. a draft to its author).
+ *
+ * @example router.get('/:slug', optionalAuth, getPostBySlug);
+ */
+export const optionalAuth = async (req, res, next) => {
+  const token = req.cookies?.[TOKEN_COOKIE];
+  if (!token) return next();
+
+  try {
+    const { id } = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    const user = await User.findById(id);
+    if (user?.isActive) req.user = user;
+  } catch {
+    // Expired or tampered token: treat as a guest
+  }
+  next();
+};
+
+/**
  * Allows only the given roles. Use after protect.
  *
  * @example router.delete('/:id', protect, authorize('admin'), deleteUser);

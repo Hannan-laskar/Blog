@@ -6,8 +6,9 @@
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "lint": "eslint .",
-    "format": "prettier --write \"src/**/*.js\" \"*.js\"",
-    "format:check": "prettier --check \"src/**/*.js\" \"*.js\""
+    "format": "prettier --write \"src/**/*.js\" \"scripts/**/*.js\" \"*.js\"",
+    "format:check": "prettier --check \"src/**/*.js\" \"scripts/**/*.js\" \"*.js\"",
+    "seed:categories": "node scripts/seedCategories.js"
   },
   "keywords": [],
   "author": "",
@@ -25,7 +26,8 @@
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.13.1",
-    "morgan": "^1.12.1"
+    "morgan": "^1.12.1",
+    "slugify": "^1.6.9"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
