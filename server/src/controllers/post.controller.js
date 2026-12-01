@@ -1,4 +1,5 @@
 import { Category } from '../models/Category.js';
+import { Comment } from '../models/Comment.js';
 import { Post } from '../models/Post.js';
 import { ApiError } from '../utils/ApiError.js';
 import { getPagination, paginationInfo } from '../utils/pagination.js';
@@ -192,8 +193,10 @@ export const updatePost = async (req, res) => {
 export const deletePost = async (req, res) => {
   const post = await findPostToChange(req, 'delete');
 
-  // TODO: delete comments (Phase 4)
+  // Post first: if deleting the comments then fails, they are left
+  // unreachable (their post is gone) rather than the post losing its comments
   await post.deleteOne();
+  await Comment.deleteMany({ post: post._id });
 
   res.json({ success: true, message: 'Post deleted' });
 };
