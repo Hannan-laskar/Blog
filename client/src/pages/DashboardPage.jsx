@@ -8,6 +8,8 @@ import Pagination from '../components/ui/Pagination.jsx';
 import Button from '../components/ui/Button.jsx';
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
 import { getErrorMessage } from '../api/axios.js';
+import ErrorState from '../components/ui/ErrorState.jsx';
+import { buttonClass } from '../components/ui/buttonStyles.js';
 
 const PAGE_SIZE = 10;
 
@@ -128,12 +130,7 @@ function DashboardPage() {
       </nav>
 
       {isError ? (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-6 text-center">
-          <p className="text-red-800">Couldn&apos;t load your posts: {getErrorMessage(error)}</p>
-          <Button variant="secondary" className="mt-4" onClick={() => refetch()}>
-            Try again
-          </Button>
-        </div>
+        <ErrorState what="your posts" error={error} onRetry={refetch} variant="box" />
       ) : showSkeletons ? (
         <ul
           role="status"
@@ -196,7 +193,7 @@ function DashboardPage() {
                     <Link
                       to={`/posts/${post.slug}/edit`}
                       aria-label={`Edit "${post.title}"`}
-                      className="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-gray-900 ring-1 ring-gray-300 ring-inset hover:bg-gray-50 hover:text-gray-900"
+                      className={buttonClass('secondary', 'sm')}
                     >
                       Edit
                     </Link>

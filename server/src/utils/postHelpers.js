@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import slugify from 'slugify';
 import { Post } from '../models/Post.js';
+import { isOwner } from './ownership.js';
 
 const MAX_SLUG_LENGTH = 80;
 const WORDS_PER_MINUTE = 200;
@@ -89,3 +90,9 @@ export const calcReadingTime = (content) => {
   const words = text ? text.split(' ').length : 0;
   return Math.max(1, Math.ceil(words / WORDS_PER_MINUTE));
 };
+
+/**
+ * Whether `user` may see `post` even when it isn't published: its author or
+ * an admin.
+ */
+export const canSeeDraft = (post, user) => user?.role === 'admin' || isOwner(post, user);

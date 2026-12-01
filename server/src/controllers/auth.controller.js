@@ -67,3 +67,20 @@ export const logout = (req, res) => {
   clearTokenCookie(res);
   res.json({ success: true, message: 'Logged out' });
 };
+
+// PATCH /api/auth/change-password (protect)
+export const changePassword = async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+
+  // req.user was loaded without the password hash
+  const user = await User.findById(req.user._id).select('+password');
+  if (!(await user.comparePassword(currentPassword))) {
+    throw new ApiError(401, 'Current password is incorrect');
+  }
+
+  // save(), not updateOne(), so the pre-save hook hashes it
+  user.password = newPassword;
+  await user.save();
+
+  res.json({ success: true, message: 'Password changed' });
+};

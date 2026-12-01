@@ -1,7 +1,15 @@
 import { Category } from '../models/Category.js';
+import { Comment } from '../models/Comment.js';
 import { Post } from '../models/Post.js';
 import { ApiError } from '../utils/ApiError.js';
-import { calcReadingTime, generateUniqueSlug, makeExcerpt } from '../utils/postHelpers.js';
+import { checkOwnership } from '../utils/ownership.js';
+import { getPagination, paginationInfo } from '../utils/pagination.js';
+import {
+  calcReadingTime,
+  canSeeDraft,
+  generateUniqueSlug,
+  makeExcerpt,
+} from '../utils/postHelpers.js';
 
 // The only fields a client may set. Everything else (author, slug, likes,
 // views, ...) is set by the server.
@@ -24,21 +32,6 @@ const assertCategoryExists = async (categoryId) => {
   }
 };
 
-const DEFAULT_LIMIT = 10;
-const MAX_LIMIT = 50;
-
-// A whole number from a query string value, or the fallback. Anything that
-// isn't a plain string of digits (?page=abc, ?page[]=2, ?page=1.5) is ignored.
-const toPositiveInt = (value, fallback) =>
-  typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : fallback;
-
-/** page >= 1 and limit 1-50 (default 10) from ?page=&limit= */
-const getPagination = (query) => {
-  const page = Math.max(1, toPositiveInt(query.page, 1));
-  const limit = Math.min(MAX_LIMIT, Math.max(1, toPositiveInt(query.limit, DEFAULT_LIMIT)));
-  return { page, limit, skip: (page - 1) * limit };
-};
-
 const isSlugClash = (err) => err?.code === 11000 && 'slug' in (err.keyPattern || {});
 
 /**
@@ -47,7 +40,8 @@ const isSlugClash = (err) => err?.code === 11000 && 'slug' in (err.keyPattern ||
  * post appears on two pages or on none.
  */
 const sendPostPage = async (req, res, filter, sortField) => {
-  const { page, limit, skip } = getPagination(req.query);
+  const pageInfo = getPagination(req.query);
+  const { limit, skip } = pageInfo;
 
   const [posts, total] = await Promise.all([
     Post.find(filter)
@@ -65,13 +59,58 @@ const sendPostPage = async (req, res, filter, sortField) => {
   res.json({
     success: true,
     data: posts,
-    pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    pagination: paginationInfo(pageInfo, total),
   });
 };
 
-// GET /api/posts?page=&limit=
-export const getPosts = (req, res) =>
-  sendPostPage(req, res, { status: 'published' }, 'publishedAt');
+const OBJECT_ID = /^[a-f\d]{24}$/i;
+
+/**
+ * A filter value from the query string: trimmed, or undefined when missing
+ * or empty. A repeated parameter (?tag=a&tag=b) arrives as an array, which
+ * isn't supported: 400.
+ */
+const readFilter = (query, name) => {
+  const value = query[name];
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') {
+    throw new ApiError(400, 'Validation failed', [
+      { field: name, message: `Give ${name} only once` },
+    ]);
+  }
+  return value.trim() || undefined;
+};
+
+// GET /api/posts?category=<slug>&tag=<tag>&author=<id>&page=&limit=
+// Published posts, newest first. The filters can be combined.
+export const getPosts = async (req, res) => {
+  const category = readFilter(req.query, 'category');
+  // Tags are stored lowercase; allow ?tag=%23React as well as ?tag=react
+  const tag = readFilter(req.query, 'tag')?.replace(/^#/, '').toLowerCase();
+  const author = readFilter(req.query, 'author');
+
+  const filter = { status: 'published' };
+
+  if (category) {
+    const found = await Category.findOne({ slug: category.toLowerCase() }).select('_id').lean();
+    if (!found) throw new ApiError(404, 'Category not found');
+    filter.category = found._id;
+  }
+
+  // Matches posts whose tags array contains it
+  if (tag) filter.tags = tag;
+
+  if (author) {
+    if (!OBJECT_ID.test(author)) {
+      throw new ApiError(400, 'Validation failed', [
+        { field: 'author', message: 'Author must be a valid user id' },
+      ]);
+    }
+    filter.author = author;
+  }
+
+  return sendPostPage(req, res, filter, 'publishedAt');
+};
 
 const STATUSES = ['draft', 'published'];
 
@@ -88,11 +127,6 @@ export const getMyPosts = (req, res) => {
   const filter = { author: req.user._id, ...(status && { status }) };
   return sendPostPage(req, res, filter, 'updatedAt');
 };
-
-// Whether `user` may see `post` even when it isn't published
-const canSeeDraft = (post, user) =>
-  // author is null if the account was deleted
-  Boolean(user) && (user.role === 'admin' || Boolean(post.author?._id.equals(user._id)));
 
 // GET /api/posts/:slug (optionalAuth)
 export const getPostBySlug = async (req, res) => {
@@ -160,9 +194,7 @@ const findPostToChange = async (req, action) => {
   const post = await Post.findById(req.params.id);
   if (!post) throw new ApiError(404, 'Post not found');
 
-  if (!post.author.equals(req.user._id) && req.user.role !== 'admin') {
-    throw new ApiError(403, `You can only ${action} your own posts`);
-  }
+  checkOwnership(post, req.user, { action, resource: 'posts' });
   return post;
 };
 
@@ -205,8 +237,10 @@ export const updatePost = async (req, res) => {
 export const deletePost = async (req, res) => {
   const post = await findPostToChange(req, 'delete');
 
-  // TODO: delete comments (Phase 4)
+  // Post first: if deleting the comments then fails, they are left
+  // unreachable (their post is gone) rather than the post losing its comments
   await post.deleteOne();
+  await Comment.deleteMany({ post: post._id });
 
   res.json({ success: true, message: 'Post deleted' });
 };

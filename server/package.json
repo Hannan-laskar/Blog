@@ -8,6 +8,7 @@
     "lint": "eslint .",
     "format": "prettier --write \"src/**/*.js\" \"scripts/**/*.js\" \"*.js\"",
     "format:check": "prettier --check \"src/**/*.js\" \"scripts/**/*.js\" \"*.js\"",
+    "seed": "node scripts/seed.js",
     "seed:categories": "node scripts/seedCategories.js"
   },
   "keywords": [],
@@ -31,6 +32,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@faker-js/faker": "^10.6.0",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
     "globals": "^17.14.0",

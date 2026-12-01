@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as postsApi from '../../api/posts.api.js';
 import { getCategories } from '../../api/categories.api.js';
+import { userKeys } from '../users/hooks.js';
 
 /**
  * Query keys in one place. Everything about published posts starts with
@@ -49,7 +50,7 @@ export const useCategories = () =>
   });
 
 // After any change to a post, every post list (and cached single post) may be
-// out of date. Returning the promise keeps the mutation pending until the
+// out of date, and so may its author's profile. Returning the promise keeps the mutation pending until the
 // active lists have refetched.
 const useRefreshPosts = () => {
   const queryClient = useQueryClient();
@@ -58,6 +59,8 @@ const useRefreshPosts = () => {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: postKeys.all, predicate }),
       queryClient.invalidateQueries({ queryKey: postKeys.myAll }),
+      // Profiles show a published post count
+      queryClient.invalidateQueries({ queryKey: userKeys.all }),
     ]);
 };
 

@@ -8,6 +8,7 @@ import { loginSchema } from './schemas.js';
 import Input from '../../components/ui/Input.jsx';
 import Button from '../../components/ui/Button.jsx';
 import { getRedirectPath } from '../../utils/redirect.js';
+import FormError from '../../components/ui/FormError.jsx';
 
 function LoginForm() {
   const { login } = useAuth();
@@ -43,14 +44,7 @@ function LoginForm() {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
-      {errors.root?.server && (
-        <div
-          role="alert"
-          className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200"
-        >
-          {errors.root.server.message}
-        </div>
-      )}
+      <FormError message={errors.root?.server?.message} />
       <Input
         label="Email"
         type="email"

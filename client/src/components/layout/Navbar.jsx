@@ -1,6 +1,8 @@
 import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth.js';
 import UserMenu from './UserMenu.jsx';
+import CategoriesMenu from './CategoriesMenu.jsx';
+import { buttonClass } from '../ui/buttonStyles.js';
 
 // NavLink passes isActive, so the current page's link is highlighted
 const navLinkClass = ({ isActive }) =>
@@ -23,6 +25,7 @@ function Navbar() {
           <NavLink to="/" end className={navLinkClass}>
             Home
           </NavLink>
+          <CategoriesMenu />
 
           {/* Show nothing until /auth/me answers, so a logged-in user doesn't
               see "Log in" flash on page load */}
@@ -40,10 +43,7 @@ function Navbar() {
               <NavLink to="/login" className={navLinkClass}>
                 Log in
               </NavLink>
-              <Link
-                to="/register"
-                className="ml-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 hover:text-white"
-              >
+              <Link to="/register" className={`ml-2 ${buttonClass('primary')}`}>
                 Sign up
               </Link>
             </>

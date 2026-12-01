@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
 import Avatar from '../../components/ui/Avatar.jsx';
+import AuthorLink from '../users/AuthorLink.jsx';
 
 // Shown when a post has no cover image
 function CoverPlaceholder() {
@@ -46,9 +47,12 @@ function PostCard({ post }) {
 
       <div className="flex flex-1 flex-col p-5">
         {post.category && (
-          <span className="mb-2 self-start rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-700">
+          <Link
+            to={`/category/${post.category.slug}`}
+            className="mb-2 self-start rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-700 hover:bg-brand-100 hover:text-brand-800"
+          >
             {post.category.name}
-          </span>
+          </Link>
         )}
 
         <h2 className="text-lg leading-snug">
@@ -63,8 +67,8 @@ function PostCard({ post }) {
         <div className="mt-auto flex items-center gap-3 pt-4 text-sm text-gray-500">
           <Avatar user={post.author} />
           <div className="min-w-0">
-            <p className="truncate font-medium text-gray-900">
-              {post.author?.name ?? 'Deleted user'}
+            <p className="truncate">
+              <AuthorLink author={post.author} className="font-medium" />
             </p>
             <p>
               {date && <time dateTime={date}>{format(new Date(date), 'MMM d, yyyy')}</time>}

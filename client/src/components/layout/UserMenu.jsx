@@ -1,7 +1,7 @@
-import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../hooks/useAuth.js';
+import { useDropdown } from '../../hooks/useDropdown.js';
 import Avatar from '../ui/Avatar.jsx';
 
 const itemClass =
@@ -11,38 +11,15 @@ const itemClass =
 function UserMenu() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
-  const containerRef = useRef(null);
-  const buttonRef = useRef(null);
-  const menuId = useId();
-
-  // Close on a click outside the menu, or on Escape
-  useEffect(() => {
-    if (!open) return;
-
-    const onPointerDown = (e) => {
-      if (!containerRef.current?.contains(e.target)) setOpen(false);
-    };
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        setOpen(false);
-        buttonRef.current?.focus();
-      }
-    };
-
-    document.addEventListener('mousedown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open]);
+  const { open, toggle, close, containerRef, buttonRef, menuId } = useDropdown();
 
   const handleLogout = async () => {
-    setOpen(false);
+    close();
+    // Leave the page first: logging out on a protected page (the dashboard)
+    // would otherwise let ProtectedRoute redirect to /login before we get here
+    navigate('/', { replace: true });
     await logout();
     toast.success('Logged out');
-    navigate('/', { replace: true });
   };
 
   return (
@@ -50,7 +27,7 @@ function UserMenu() {
       <button
         ref={buttonRef}
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={toggle}
         aria-expanded={open}
         aria-haspopup="true"
         aria-controls={menuId}
@@ -78,10 +55,10 @@ function UserMenu() {
             <p className="truncate text-xs text-gray-500">{user.email}</p>
           </div>
           {/* Clicking a link closes the menu */}
-          <Link to="/dashboard" className={itemClass} onClick={() => setOpen(false)}>
+          <Link to="/dashboard" className={itemClass} onClick={close}>
             Dashboard
           </Link>
-          <Link to="/settings" className={itemClass} onClick={() => setOpen(false)}>
+          <Link to="/settings" className={itemClass} onClick={close}>
             Settings
           </Link>
           <button

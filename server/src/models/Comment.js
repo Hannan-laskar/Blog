@@ -1,0 +1,35 @@
+import mongoose from 'mongoose';
+
+const { ObjectId } = mongoose.Schema.Types;
+
+export const MAX_COMMENT_LENGTH = 1000;
+
+const commentSchema = new mongoose.Schema(
+  {
+    content: {
+      type: String,
+      required: [true, 'Comment is required'],
+      trim: true,
+      maxlength: [MAX_COMMENT_LENGTH, `Comment must be at most ${MAX_COMMENT_LENGTH} characters`],
+    },
+    post: { type: ObjectId, ref: 'Post', required: true },
+    author: { type: ObjectId, ref: 'User', required: true },
+    // The comment this one replies to; null for a top-level comment.
+    // Replies arrive in Phase 6.
+    parentComment: { type: ObjectId, ref: 'Comment', default: null },
+  },
+  {
+    timestamps: true,
+    toJSON: {
+      transform(doc, ret) {
+        delete ret.__v;
+        return ret;
+      },
+    },
+  }
+);
+
+// A post's comments, newest first (the comment list under each post)
+commentSchema.index({ post: 1, createdAt: -1 });
+
+export const Comment = mongoose.model('Comment', commentSchema);
