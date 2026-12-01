@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../../hooks/useAuth.js';
 import { getErrorMessage } from '../../api/axios.js';
 import Avatar from '../../components/ui/Avatar.jsx';
+import AuthorLink from '../users/AuthorLink.jsx';
 import ConfirmDialog from '../../components/ui/ConfirmDialog.jsx';
 import CommentForm from './CommentForm.jsx';
 import { useDeleteComment, useUpdateComment } from './hooks.js';
@@ -50,9 +51,7 @@ function CommentItem({ comment, postId }) {
 
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
-          <span className="font-medium text-gray-900">
-            {comment.author?.name ?? 'Deleted user'}
-          </span>
+          <AuthorLink author={comment.author} className="font-medium" />
           <time
             dateTime={comment.createdAt}
             title={format(created, "MMMM d, yyyy 'at' h:mm a")}

@@ -7,6 +7,7 @@ import { useDeletePost, usePost } from '../features/posts/hooks.js';
 import CommentSection from '../features/comments/CommentSection.jsx';
 import MarkdownRenderer from '../components/MarkdownRenderer.jsx';
 import Avatar from '../components/ui/Avatar.jsx';
+import AuthorLink from '../features/users/AuthorLink.jsx';
 import Button from '../components/ui/Button.jsx';
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
 import PageSpinner from '../components/ui/PageSpinner.jsx';
@@ -95,7 +96,9 @@ function PostDetailPage() {
           <div className="flex items-center gap-3">
             <Avatar user={post.author} size="md" />
             <div className="text-sm">
-              <p className="font-medium text-gray-900">{post.author?.name ?? 'Deleted user'}</p>
+              <p>
+                <AuthorLink author={post.author} className="font-medium" />
+              </p>
               <p className="text-gray-500">
                 {date && <time dateTime={date}>{format(new Date(date), 'MMMM d, yyyy')}</time>}
                 {date && ' · '}
@@ -147,7 +150,9 @@ function PostDetailPage() {
           <Avatar user={post.author} size="lg" />
           <div>
             <p className="text-sm text-gray-500">Written by</p>
-            <p className="font-semibold text-gray-900">{post.author.name}</p>
+            <p>
+              <AuthorLink author={post.author} className="font-semibold" />
+            </p>
             <p className="mt-1 text-sm text-gray-600">{post.author.bio}</p>
           </div>
         </aside>
