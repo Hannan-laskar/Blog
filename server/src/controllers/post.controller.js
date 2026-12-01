@@ -62,9 +62,54 @@ const sendPostPage = async (req, res, filter, sortField) => {
   });
 };
 
-// GET /api/posts?page=&limit=
-export const getPosts = (req, res) =>
-  sendPostPage(req, res, { status: 'published' }, 'publishedAt');
+const OBJECT_ID = /^[a-f\d]{24}$/i;
+
+/**
+ * A filter value from the query string: trimmed, or undefined when missing
+ * or empty. A repeated parameter (?tag=a&tag=b) arrives as an array, which
+ * isn't supported: 400.
+ */
+const readFilter = (query, name) => {
+  const value = query[name];
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') {
+    throw new ApiError(400, 'Validation failed', [
+      { field: name, message: `Give ${name} only once` },
+    ]);
+  }
+  return value.trim() || undefined;
+};
+
+// GET /api/posts?category=<slug>&tag=<tag>&author=<id>&page=&limit=
+// Published posts, newest first. The filters can be combined.
+export const getPosts = async (req, res) => {
+  const category = readFilter(req.query, 'category');
+  // Tags are stored lowercase; allow ?tag=%23React as well as ?tag=react
+  const tag = readFilter(req.query, 'tag')?.replace(/^#/, '').toLowerCase();
+  const author = readFilter(req.query, 'author');
+
+  const filter = { status: 'published' };
+
+  if (category) {
+    const found = await Category.findOne({ slug: category.toLowerCase() }).select('_id').lean();
+    if (!found) throw new ApiError(404, 'Category not found');
+    filter.category = found._id;
+  }
+
+  // Matches posts whose tags array contains it
+  if (tag) filter.tags = tag;
+
+  if (author) {
+    if (!OBJECT_ID.test(author)) {
+      throw new ApiError(400, 'Validation failed', [
+        { field: 'author', message: 'Author must be a valid user id' },
+      ]);
+    }
+    filter.author = author;
+  }
+
+  return sendPostPage(req, res, filter, 'publishedAt');
+};
 
 const STATUSES = ['draft', 'published'];
 
