@@ -41,16 +41,17 @@ const getPagination = (query) => {
 
 const isSlugClash = (err) => err?.code === 11000 && 'slug' in (err.keyPattern || {});
 
-// GET /api/posts?page=&limit=
-export const getPosts = async (req, res) => {
+/**
+ * Sends one page of posts matching `filter`, plus pagination info. Shared by
+ * the post lists. `sortField` is newest first, with _id breaking ties so no
+ * post appears on two pages or on none.
+ */
+const sendPostPage = async (req, res, filter, sortField) => {
   const { page, limit, skip } = getPagination(req.query);
-  const filter = { status: 'published' };
 
   const [posts, total] = await Promise.all([
     Post.find(filter)
-      // _id breaks ties between posts published at the same moment, so no
-      // post appears on two pages or on none
-      .sort({ publishedAt: -1, _id: -1 })
+      .sort({ [sortField]: -1, _id: -1 })
       .skip(skip)
       .limit(limit)
       // Lists only need the excerpt, not the full content
@@ -66,6 +67,26 @@ export const getPosts = async (req, res) => {
     data: posts,
     pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
   });
+};
+
+// GET /api/posts?page=&limit=
+export const getPosts = (req, res) =>
+  sendPostPage(req, res, { status: 'published' }, 'publishedAt');
+
+const STATUSES = ['draft', 'published'];
+
+// GET /api/posts/me?status=&page=&limit= (protect)
+// The logged-in user's posts, drafts included, most recently edited first
+export const getMyPosts = (req, res) => {
+  const { status } = req.query;
+  if (status !== undefined && !STATUSES.includes(status)) {
+    throw new ApiError(400, 'Validation failed', [
+      { field: 'status', message: 'Status must be draft or published' },
+    ]);
+  }
+
+  const filter = { author: req.user._id, ...(status && { status }) };
+  return sendPostPage(req, res, filter, 'updatedAt');
 };
 
 // Whether `user` may see `post` even when it isn't published

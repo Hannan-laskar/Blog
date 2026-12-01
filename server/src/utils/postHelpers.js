@@ -5,6 +5,9 @@ import { Post } from '../models/Post.js';
 const MAX_SLUG_LENGTH = 80;
 const WORDS_PER_MINUTE = 200;
 const EXCERPT_LENGTH = 200;
+// Fixed paths under /api/posts/ that a slug must never equal, or the post
+// couldn't be opened (GET /api/posts/me is "my posts")
+const RESERVED_SLUGS = new Set(['me']);
 
 // Cut text to at most `max` characters, at a word boundary when possible
 const truncateAtWord = (text, max) => {
@@ -35,7 +38,9 @@ export const slugifyTitle = (title) => {
  */
 export const generateUniqueSlug = async (title, excludeId) => {
   const base = slugifyTitle(title);
-  const isTaken = (slug) => Post.exists({ slug, ...(excludeId && { _id: { $ne: excludeId } }) });
+  const isTaken = async (slug) =>
+    RESERVED_SLUGS.has(slug) ||
+    Boolean(await Post.exists({ slug, ...(excludeId && { _id: { $ne: excludeId } }) }));
 
   if (!(await isTaken(base))) return base;
 
