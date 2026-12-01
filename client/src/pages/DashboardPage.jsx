@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { formatDistanceToNow } from 'date-fns';
 import toast from 'react-hot-toast';
@@ -6,6 +6,7 @@ import { useAuth } from '../hooks/useAuth.js';
 import { useDeletePost, useMyPosts } from '../features/posts/hooks.js';
 import Pagination from '../components/ui/Pagination.jsx';
 import Button from '../components/ui/Button.jsx';
+import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
 import { getErrorMessage } from '../api/axios.js';
 
 const PAGE_SIZE = 10;
@@ -64,6 +65,8 @@ function DashboardPage() {
     limit: PAGE_SIZE,
   });
   const deletePost = useDeletePost();
+  // The post waiting for the user to confirm deletion; null = dialog closed
+  const [postToDelete, setPostToDelete] = useState(null);
   const totalPages = data?.pagination.totalPages ?? 0;
   const pastEnd = totalPages > 0 && page > totalPages;
 
@@ -77,14 +80,14 @@ function DashboardPage() {
     }
   }, [isPlaceholderData, pastEnd, tab.status, totalPages, setSearchParams]);
 
-  const handleDelete = async (post) => {
-    // TODO 3.23: replace with ConfirmDialog
-    if (!window.confirm(`Delete "${post.title}"? This can't be undone.`)) return;
+  const handleDelete = async () => {
     try {
-      await deletePost.mutateAsync(post._id);
+      await deletePost.mutateAsync(postToDelete._id);
       toast.success('Post deleted');
     } catch (err) {
       toast.error(getErrorMessage(err));
+    } finally {
+      setPostToDelete(null);
     }
   };
 
@@ -203,7 +206,7 @@ function DashboardPage() {
                       loading={deleting}
                       disabled={deletePost.isPending}
                       aria-label={`Delete "${post.title}"`}
-                      onClick={() => handleDelete(post)}
+                      onClick={() => setPostToDelete(post)}
                     >
                       Delete
                     </Button>
@@ -219,6 +222,16 @@ function DashboardPage() {
           />
         </>
       )}
+
+      <ConfirmDialog
+        open={Boolean(postToDelete)}
+        title="Delete post?"
+        message={`"${postToDelete?.title}" will be permanently deleted. This can't be undone.`}
+        confirmLabel="Delete"
+        loading={deletePost.isPending}
+        onConfirm={handleDelete}
+        onCancel={() => setPostToDelete(null)}
+      />
     </section>
   );
 }

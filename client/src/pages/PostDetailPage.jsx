@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
@@ -6,6 +7,7 @@ import { useDeletePost, usePost } from '../features/posts/hooks.js';
 import MarkdownRenderer from '../components/MarkdownRenderer.jsx';
 import Avatar from '../components/ui/Avatar.jsx';
 import Button from '../components/ui/Button.jsx';
+import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
 import PageSpinner from '../components/ui/PageSpinner.jsx';
 import { getErrorMessage } from '../api/axios.js';
 
@@ -27,6 +29,7 @@ function PostDetailPage() {
   const { user } = useAuth();
   const { data: post, isPending, isError, error, refetch } = usePost(slug);
   const deletePost = useDeletePost();
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   if (isPending) return <PageSpinner />;
 
@@ -49,14 +52,13 @@ function PostDetailPage() {
   const date = post.publishedAt ?? post.createdAt;
 
   const handleDelete = async () => {
-    // TODO 3.23: replace with ConfirmDialog
-    if (!window.confirm(`Delete "${post.title}"? This can't be undone.`)) return;
     try {
       await deletePost.mutateAsync(post._id);
       toast.success('Post deleted');
       navigate('/dashboard');
     } catch (err) {
       toast.error(getErrorMessage(err));
+      setConfirmOpen(false);
     }
   };
 
@@ -110,7 +112,7 @@ function PostDetailPage() {
                 variant="danger"
                 size="sm"
                 loading={deletePost.isPending}
-                onClick={handleDelete}
+                onClick={() => setConfirmOpen(true)}
               >
                 Delete
               </Button>
@@ -141,6 +143,16 @@ function PostDetailPage() {
           </div>
         </aside>
       )}
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Delete post?"
+        message={`"${post.title}" will be permanently deleted. This can't be undone.`}
+        confirmLabel="Delete"
+        loading={deletePost.isPending}
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </article>
   );
 }

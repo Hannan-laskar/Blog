@@ -24,7 +24,7 @@ export function useUnsavedChangesWarning(when) {
 
   useEffect(() => {
     if (blocker.state !== 'blocked') return;
-    // TODO 3.23: could use ConfirmDialog instead
+    // A hook can't render ConfirmDialog, so this uses the browser's prompt
     if (window.confirm(MESSAGE)) blocker.proceed();
     else blocker.reset();
   }, [blocker]);
