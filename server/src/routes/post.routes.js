@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   createPost,
+  deletePost,
   getMyPosts,
   getPostBySlug,
   getPosts,
@@ -17,6 +18,7 @@ router.get('/', getPosts);
 router.get('/me', protect, getMyPosts);
 router.post('/', protect, createPostRules, validate, createPost);
 router.patch('/:id', protect, updatePostRules, validate, updatePost);
+router.delete('/:id', protect, deletePost);
 
 // Keep after any fixed paths like /me, or ":slug" would match them first
 router.get('/:slug', optionalAuth, getPostBySlug);

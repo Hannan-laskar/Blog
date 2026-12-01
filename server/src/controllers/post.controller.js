@@ -151,15 +151,24 @@ export const createPost = async (req, res) => {
   res.status(201).json({ success: true, data: post });
 };
 
-// PATCH /api/posts/:id (protect)
-export const updatePost = async (req, res) => {
+/**
+ * Loads the post in req.params.id for a change by the logged-in user: 404 if
+ * it doesn't exist, 403 unless the user is its author or an admin.
+ */
+const findPostToChange = async (req, action) => {
   // An invalid id is a CastError, which errorHandler turns into a 404
   const post = await Post.findById(req.params.id);
   if (!post) throw new ApiError(404, 'Post not found');
 
   if (!post.author.equals(req.user._id) && req.user.role !== 'admin') {
-    throw new ApiError(403, 'You can only edit your own posts');
+    throw new ApiError(403, `You can only ${action} your own posts`);
   }
+  return post;
+};
+
+// PATCH /api/posts/:id (protect)
+export const updatePost = async (req, res) => {
+  const post = await findPostToChange(req, 'edit');
 
   const data = pickEditable(req.body);
   if (data.category !== undefined) await assertCategoryExists(data.category);
@@ -190,4 +199,14 @@ export const updatePost = async (req, res) => {
   await populatePost(post);
 
   res.json({ success: true, data: post });
+};
+
+// DELETE /api/posts/:id (protect)
+export const deletePost = async (req, res) => {
+  const post = await findPostToChange(req, 'delete');
+
+  // TODO: delete comments (Phase 4)
+  await post.deleteOne();
+
+  res.json({ success: true, message: 'Post deleted' });
 };
