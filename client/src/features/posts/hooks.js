@@ -53,9 +53,10 @@ export const useCategories = () =>
 // active lists have refetched.
 const useRefreshPosts = () => {
   const queryClient = useQueryClient();
-  return () =>
+  // `predicate` optionally skips some of the 'posts' queries
+  return (predicate) =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: postKeys.all }),
+      queryClient.invalidateQueries({ queryKey: postKeys.all, predicate }),
       queryClient.invalidateQueries({ queryKey: postKeys.myAll }),
     ]);
 };
@@ -63,7 +64,7 @@ const useRefreshPosts = () => {
 /** mutate(data) -> the new post */
 export const useCreatePost = () => {
   const refresh = useRefreshPosts();
-  return useMutation({ mutationFn: postsApi.createPost, onSuccess: refresh });
+  return useMutation({ mutationFn: postsApi.createPost, onSuccess: () => refresh() });
 };
 
 /** mutate({ id, data }) -> the updated post */
@@ -71,12 +72,26 @@ export const useUpdatePost = () => {
   const refresh = useRefreshPosts();
   return useMutation({
     mutationFn: ({ id, data }) => postsApi.updatePost(id, data),
-    onSuccess: refresh,
+    onSuccess: () => refresh(),
   });
 };
 
 /** mutate(id) */
 export const useDeletePost = () => {
+  const queryClient = useQueryClient();
   const refresh = useRefreshPosts();
-  return useMutation({ mutationFn: postsApi.deletePost, onSuccess: refresh });
+  return useMutation({
+    mutationFn: postsApi.deletePost,
+    onSuccess: (_data, id) => {
+      const isDeletedPost = (query) =>
+        query.queryKey[1] === 'detail' && query.state.data?._id === id;
+      // The deleted post's own page is marked out of date but NOT refetched:
+      // a refetch would 404 and flash "Post not found" on the page that's
+      // about to navigate away. Next time it's opened it refetches (-> 404).
+      return Promise.all([
+        refresh((query) => !isDeletedPost(query)),
+        queryClient.invalidateQueries({ predicate: isDeletedPost, refetchType: 'none' }),
+      ]);
+    },
+  });
 };

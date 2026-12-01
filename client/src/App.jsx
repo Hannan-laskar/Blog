@@ -6,6 +6,7 @@ import HomePage from './pages/HomePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
+import PostDetailPage from './pages/PostDetailPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
 function App() {
@@ -14,6 +15,7 @@ function App() {
       {/* Every page shares the navbar and footer from Layout */}
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
+        <Route path="/posts/:slug" element={<PostDetailPage />} />
 
         {/* Logged-out users only */}
         <Route element={<GuestRoute />}>
