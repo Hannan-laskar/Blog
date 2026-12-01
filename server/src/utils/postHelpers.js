@@ -6,8 +6,9 @@ const MAX_SLUG_LENGTH = 80;
 const WORDS_PER_MINUTE = 200;
 const EXCERPT_LENGTH = 200;
 // Fixed paths under /api/posts/ that a slug must never equal, or the post
-// couldn't be opened (GET /api/posts/me is "my posts")
-const RESERVED_SLUGS = new Set(['me']);
+// couldn't be opened: GET /api/posts/me is "my posts", and the client's
+// /posts/new is the create page
+const RESERVED_SLUGS = new Set(['me', 'new']);
 
 // Cut text to at most `max` characters, at a word boundary when possible
 const truncateAtWord = (text, max) => {

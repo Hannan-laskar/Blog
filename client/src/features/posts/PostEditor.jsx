@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getErrorMessage, getFieldErrors } from '../../api/axios.js';
@@ -35,10 +35,11 @@ function FieldError({ id, message }) {
  * then appear on the matching fields and anything else above the form.
  *
  * @param {{ initialValues?: object, onSubmit: (data: object) => Promise<unknown>,
- *   isSubmitting?: boolean }} props
+ *   isSubmitting?: boolean, onDirtyChange?: (dirty: boolean) => void }} props
  *   initialValues: a post from the API when editing; leave out for a new post
+ *   onDirtyChange: told whether the form differs from initialValues
  */
-function PostEditor({ initialValues, onSubmit, isSubmitting = false }) {
+function PostEditor({ initialValues, onSubmit, isSubmitting = false, onDirtyChange }) {
   const ids = useId();
   const [tab, setTab] = useState('write');
   // Which button was pressed, so only that one shows a spinner
@@ -51,12 +52,16 @@ function PostEditor({ initialValues, onSubmit, isSubmitting = false }) {
     control,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting: formSubmitting },
+    formState: { errors, isDirty, isSubmitting: formSubmitting },
   } = useForm({
     resolver: zodResolver(postSchema),
     defaultValues: toFormValues(initialValues),
   });
   const busy = isSubmitting || formSubmitting;
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
 
   // Buttons are type="button", so pressing Enter in a field never submits
   // without the writer choosing draft or publish

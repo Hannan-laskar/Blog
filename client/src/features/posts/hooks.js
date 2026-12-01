@@ -70,9 +70,22 @@ export const useCreatePost = () => {
 /** mutate({ id, data }) -> the updated post */
 export const useUpdatePost = () => {
   const refresh = useRefreshPosts();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, data }) => postsApi.updatePost(id, data),
-    onSuccess: () => refresh(),
+    onSuccess: (updated, { id }) => {
+      // A new title gives a new slug. The post's entry under its OLD slug is
+      // marked out of date but not refetched: that would 404 and flash
+      // "Post not found" on the edit page before it navigates away.
+      const isOldSlug = (query) =>
+        query.queryKey[1] === 'detail' &&
+        query.queryKey[2] !== updated.slug &&
+        query.state.data?._id === id;
+      return Promise.all([
+        refresh((query) => !isOldSlug(query)),
+        queryClient.invalidateQueries({ predicate: isOldSlug, refetchType: 'none' }),
+      ]);
+    },
   });
 };
 
