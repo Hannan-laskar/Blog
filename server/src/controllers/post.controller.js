@@ -68,6 +68,27 @@ export const getPosts = async (req, res) => {
   });
 };
 
+// Whether `user` may see `post` even when it isn't published
+const canSeeDraft = (post, user) =>
+  // author is null if the account was deleted
+  Boolean(user) && (user.role === 'admin' || Boolean(post.author?._id.equals(user._id)));
+
+// GET /api/posts/:slug (optionalAuth)
+export const getPostBySlug = async (req, res) => {
+  const post = await Post.findOne({ slug: req.params.slug.toLowerCase() })
+    .select('-__v')
+    .populate('author', `${AUTHOR_FIELDS} bio`)
+    .populate('category', CATEGORY_FIELDS)
+    .lean();
+
+  // A draft gets the same 404 as a missing post, so others can't tell it exists
+  if (!post || (post.status !== 'published' && !canSeeDraft(post, req.user))) {
+    throw new ApiError(404, 'Post not found');
+  }
+
+  res.json({ success: true, data: post });
+};
+
 // POST /api/posts
 export const createPost = async (req, res) => {
   const data = pickEditable(req.body);
