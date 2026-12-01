@@ -24,7 +24,49 @@ const assertCategoryExists = async (categoryId) => {
   }
 };
 
+const DEFAULT_LIMIT = 10;
+const MAX_LIMIT = 50;
+
+// A whole number from a query string value, or the fallback. Anything that
+// isn't a plain string of digits (?page=abc, ?page[]=2, ?page=1.5) is ignored.
+const toPositiveInt = (value, fallback) =>
+  typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : fallback;
+
+/** page >= 1 and limit 1-50 (default 10) from ?page=&limit= */
+const getPagination = (query) => {
+  const page = Math.max(1, toPositiveInt(query.page, 1));
+  const limit = Math.min(MAX_LIMIT, Math.max(1, toPositiveInt(query.limit, DEFAULT_LIMIT)));
+  return { page, limit, skip: (page - 1) * limit };
+};
+
 const isSlugClash = (err) => err?.code === 11000 && 'slug' in (err.keyPattern || {});
+
+// GET /api/posts?page=&limit=
+export const getPosts = async (req, res) => {
+  const { page, limit, skip } = getPagination(req.query);
+  const filter = { status: 'published' };
+
+  const [posts, total] = await Promise.all([
+    Post.find(filter)
+      // _id breaks ties between posts published at the same moment, so no
+      // post appears on two pages or on none
+      .sort({ publishedAt: -1, _id: -1 })
+      .skip(skip)
+      .limit(limit)
+      // Lists only need the excerpt, not the full content
+      .select('-content -__v')
+      .populate('author', AUTHOR_FIELDS)
+      .populate('category', CATEGORY_FIELDS)
+      .lean(),
+    Post.countDocuments(filter),
+  ]);
+
+  res.json({
+    success: true,
+    data: posts,
+    pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+  });
+};
 
 // POST /api/posts
 export const createPost = async (req, res) => {
