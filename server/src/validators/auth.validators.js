@@ -18,6 +18,16 @@ const email = () =>
     .bail()
     .toLowerCase();
 
+// bcrypt only uses the first 72 bytes, so longer passwords are rejected
+// rather than silently truncated
+const newPassword = (field) =>
+  body(field)
+    .isString()
+    .withMessage('Password is required')
+    .bail()
+    .isLength({ min: 8, max: 72 })
+    .withMessage('Password must be 8-72 characters');
+
 export const registerRules = [
   body('name')
     .isString()
@@ -29,14 +39,7 @@ export const registerRules = [
 
   email(),
 
-  body('password')
-    .isString()
-    .withMessage('Password is required')
-    .bail()
-    // bcrypt only uses the first 72 bytes, so longer passwords are rejected
-    // rather than silently truncated
-    .isLength({ min: 8, max: 72 })
-    .withMessage('Password must be 8-72 characters'),
+  newPassword('password'),
 ];
 
 export const loginRules = [
@@ -50,4 +53,18 @@ export const loginRules = [
     .bail()
     .notEmpty()
     .withMessage('Password is required'),
+];
+
+export const changePasswordRules = [
+  body('currentPassword')
+    .isString()
+    .withMessage('Current password is required')
+    .bail()
+    .notEmpty()
+    .withMessage('Current password is required'),
+
+  newPassword('newPassword')
+    .bail()
+    .custom((value, { req }) => value !== req.body.currentPassword)
+    .withMessage('New password must be different from the current one'),
 ];
