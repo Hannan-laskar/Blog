@@ -52,6 +52,13 @@ const useRefreshComments = () => {
     ]);
 };
 
+// A 404 means the comment was already deleted (in another tab, or by an
+// admin): refresh so it disappears from the list too. The error still
+// reaches the caller to show a message.
+const refreshIfGone = (refresh, postId) => (err) => {
+  if (err.response?.status === 404) refresh(postId);
+};
+
 /** mutate(content) -> the new comment on post `postId` */
 export const useAddComment = (postId) => {
   const refresh = useRefreshComments();
@@ -64,10 +71,12 @@ export const useAddComment = (postId) => {
 /** mutate({ id, content }) -> the updated comment */
 export const useUpdateComment = (postId) => {
   const queryClient = useQueryClient();
+  const refresh = useRefreshComments();
   return useMutation({
     mutationFn: ({ id, content }) => commentsApi.updateComment(id, content),
     // Editing doesn't change any count, so only the comments need refetching
     onSuccess: () => queryClient.invalidateQueries({ queryKey: commentKeys.list(postId) }),
+    onError: refreshIfGone(refresh, postId),
   });
 };
 
@@ -77,5 +86,6 @@ export const useDeleteComment = (postId) => {
   return useMutation({
     mutationFn: commentsApi.deleteComment,
     onSuccess: () => refresh(postId),
+    onError: refreshIfGone(refresh, postId),
   });
 };

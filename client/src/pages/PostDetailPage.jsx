@@ -4,6 +4,7 @@ import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { useAuth } from '../hooks/useAuth.js';
 import { useDeletePost, usePost } from '../features/posts/hooks.js';
+import CommentSection from '../features/comments/CommentSection.jsx';
 import MarkdownRenderer from '../components/MarkdownRenderer.jsx';
 import Avatar from '../components/ui/Avatar.jsx';
 import Button from '../components/ui/Button.jsx';
@@ -143,6 +144,8 @@ function PostDetailPage() {
           </div>
         </aside>
       )}
+
+      <CommentSection post={post} />
 
       <ConfirmDialog
         open={confirmOpen}
