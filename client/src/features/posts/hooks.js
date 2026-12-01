@@ -1,0 +1,82 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import * as postsApi from '../../api/posts.api.js';
+import { getCategories } from '../../api/categories.api.js';
+
+/**
+ * Query keys in one place. Everything about published posts starts with
+ * 'posts' and the user's own list with 'myPosts', so one invalidate call
+ * refreshes a whole group.
+ */
+export const postKeys = {
+  all: ['posts'],
+  list: (params = {}) => ['posts', 'list', params],
+  detail: (slug) => ['posts', 'detail', slug],
+  myAll: ['myPosts'],
+  mine: (params = {}) => ['myPosts', params],
+};
+export const categoryKeys = { all: ['categories'] };
+
+/** Published posts. Keeps showing the current page while the next loads. */
+export const usePosts = (params) =>
+  useQuery({
+    queryKey: postKeys.list(params),
+    queryFn: () => postsApi.getPosts(params),
+    placeholderData: keepPreviousData,
+  });
+
+/** One post by slug. Waits until there is a slug. */
+export const usePost = (slug) =>
+  useQuery({
+    queryKey: postKeys.detail(slug),
+    queryFn: () => postsApi.getPost(slug),
+    enabled: Boolean(slug),
+  });
+
+/** The logged-in user's posts, drafts included. */
+export const useMyPosts = (params) =>
+  useQuery({
+    queryKey: postKeys.mine(params),
+    queryFn: () => postsApi.getMyPosts(params),
+    placeholderData: keepPreviousData,
+  });
+
+/** Categories rarely change, so they stay fresh for 10 minutes. */
+export const useCategories = () =>
+  useQuery({
+    queryKey: categoryKeys.all,
+    queryFn: getCategories,
+    staleTime: 10 * 60_000,
+  });
+
+// After any change to a post, every post list (and cached single post) may be
+// out of date. Returning the promise keeps the mutation pending until the
+// active lists have refetched.
+const useRefreshPosts = () => {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: postKeys.all }),
+      queryClient.invalidateQueries({ queryKey: postKeys.myAll }),
+    ]);
+};
+
+/** mutate(data) -> the new post */
+export const useCreatePost = () => {
+  const refresh = useRefreshPosts();
+  return useMutation({ mutationFn: postsApi.createPost, onSuccess: refresh });
+};
+
+/** mutate({ id, data }) -> the updated post */
+export const useUpdatePost = () => {
+  const refresh = useRefreshPosts();
+  return useMutation({
+    mutationFn: ({ id, data }) => postsApi.updatePost(id, data),
+    onSuccess: refresh,
+  });
+};
+
+/** mutate(id) */
+export const useDeletePost = () => {
+  const refresh = useRefreshPosts();
+  return useMutation({ mutationFn: postsApi.deletePost, onSuccess: refresh });
+};
