@@ -1,19 +1,27 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthProvider.jsx';
+import { queryClient } from './lib/queryClient.js';
 import './index.css';
 import App from './App.jsx';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <BrowserRouter>
-      <AuthProvider>
-        <App />
-        {/* Renders toast.success(...) / toast.error(...) popups */}
-        <Toaster position="top-center" />
-      </AuthProvider>
-    </BrowserRouter>
+    {/* Outside AuthProvider, so it can clear the cache on login/logout */}
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <AuthProvider>
+          <App />
+          {/* Renders toast.success(...) / toast.error(...) popups */}
+          <Toaster position="top-center" />
+        </AuthProvider>
+      </BrowserRouter>
+      {/* Floating button, bottom left. Left out of production builds. */}
+      <ReactQueryDevtools initialIsOpen={false} buttonPosition="bottom-left" />
+    </QueryClientProvider>
   </StrictMode>
 );
