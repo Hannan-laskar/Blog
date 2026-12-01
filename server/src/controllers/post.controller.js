@@ -1,7 +1,13 @@
 import { Category } from '../models/Category.js';
 import { Post } from '../models/Post.js';
 import { ApiError } from '../utils/ApiError.js';
-import { calcReadingTime, generateUniqueSlug, makeExcerpt } from '../utils/postHelpers.js';
+import { getPagination, paginationInfo } from '../utils/pagination.js';
+import {
+  calcReadingTime,
+  canSeeDraft,
+  generateUniqueSlug,
+  makeExcerpt,
+} from '../utils/postHelpers.js';
 
 // The only fields a client may set. Everything else (author, slug, likes,
 // views, ...) is set by the server.
@@ -24,21 +30,6 @@ const assertCategoryExists = async (categoryId) => {
   }
 };
 
-const DEFAULT_LIMIT = 10;
-const MAX_LIMIT = 50;
-
-// A whole number from a query string value, or the fallback. Anything that
-// isn't a plain string of digits (?page=abc, ?page[]=2, ?page=1.5) is ignored.
-const toPositiveInt = (value, fallback) =>
-  typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : fallback;
-
-/** page >= 1 and limit 1-50 (default 10) from ?page=&limit= */
-const getPagination = (query) => {
-  const page = Math.max(1, toPositiveInt(query.page, 1));
-  const limit = Math.min(MAX_LIMIT, Math.max(1, toPositiveInt(query.limit, DEFAULT_LIMIT)));
-  return { page, limit, skip: (page - 1) * limit };
-};
-
 const isSlugClash = (err) => err?.code === 11000 && 'slug' in (err.keyPattern || {});
 
 /**
@@ -47,7 +38,8 @@ const isSlugClash = (err) => err?.code === 11000 && 'slug' in (err.keyPattern ||
  * post appears on two pages or on none.
  */
 const sendPostPage = async (req, res, filter, sortField) => {
-  const { page, limit, skip } = getPagination(req.query);
+  const pageInfo = getPagination(req.query);
+  const { limit, skip } = pageInfo;
 
   const [posts, total] = await Promise.all([
     Post.find(filter)
@@ -65,7 +57,7 @@ const sendPostPage = async (req, res, filter, sortField) => {
   res.json({
     success: true,
     data: posts,
-    pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    pagination: paginationInfo(pageInfo, total),
   });
 };
 
@@ -88,11 +80,6 @@ export const getMyPosts = (req, res) => {
   const filter = { author: req.user._id, ...(status && { status }) };
   return sendPostPage(req, res, filter, 'updatedAt');
 };
-
-// Whether `user` may see `post` even when it isn't published
-const canSeeDraft = (post, user) =>
-  // author is null if the account was deleted
-  Boolean(user) && (user.role === 'admin' || Boolean(post.author?._id.equals(user._id)));
 
 // GET /api/posts/:slug (optionalAuth)
 export const getPostBySlug = async (req, res) => {

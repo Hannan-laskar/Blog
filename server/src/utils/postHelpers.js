@@ -89,3 +89,15 @@ export const calcReadingTime = (content) => {
   const words = text ? text.split(' ').length : 0;
   return Math.max(1, Math.ceil(words / WORDS_PER_MINUTE));
 };
+
+/**
+ * Whether `user` may see `post` even when it isn't published: its author or
+ * an admin. Works with `post.author` populated or as a plain id, and with a
+ * deleted author (null).
+ */
+export const canSeeDraft = (post, user) => {
+  if (!user) return false;
+  if (user.role === 'admin') return true;
+  const authorId = post.author?._id ?? post.author;
+  return Boolean(authorId?.equals(user._id));
+};
