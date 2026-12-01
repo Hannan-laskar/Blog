@@ -11,3 +11,13 @@ export const getUserProfile = async (id) => {
   const res = await api.get(`/users/${encodeURIComponent(id)}`);
   return res.data.data;
 };
+
+/**
+ * Updates the logged-in user's name, bio and/or avatar.
+ * @param {{ name?: string, bio?: string, avatar?: string }} data
+ * @returns {Promise<object>} the updated user (email included)
+ */
+export const updateMe = async (data) => {
+  const res = await api.patch('/users/me', data);
+  return res.data.data;
+};

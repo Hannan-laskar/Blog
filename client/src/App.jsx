@@ -12,6 +12,7 @@ import TagPage from './pages/TagPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 import CreatePostPage from './pages/CreatePostPage.jsx';
 import EditPostPage from './pages/EditPostPage.jsx';
+import SettingsPage from './pages/SettingsPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
 function App() {
@@ -36,6 +37,7 @@ function App() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/posts/new" element={<CreatePostPage />} />
           <Route path="/posts/:slug/edit" element={<EditPostPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

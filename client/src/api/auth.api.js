@@ -24,3 +24,11 @@ export const getMe = async () => {
   const res = await api.get('/auth/me');
   return res.data.data;
 };
+
+/**
+ * A wrong current password is a 401 (the user stays logged in).
+ * @param {{ currentPassword: string, newPassword: string }} body
+ */
+export const changePassword = async (body) => {
+  await api.patch('/auth/change-password', body);
+};
