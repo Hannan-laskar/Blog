@@ -1,21 +1,23 @@
-import { useId } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useId, useState } from 'react';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../hooks/useAuth.js';
 import { getErrorMessage, getFieldErrors } from '../../api/axios.js';
 import Input from '../../components/ui/Input.jsx';
 import Button from '../../components/ui/Button.jsx';
-import Avatar from '../../components/ui/Avatar.jsx';
 import { useUpdateProfile } from './hooks.js';
 import { MAX_BIO_LENGTH, profileSchema, toProfileValues } from './schemas.js';
 import FormError from '../../components/ui/FormError.jsx';
+import ImageUpload from '../../components/ui/ImageUpload.jsx';
 
-/** Name, bio and avatar URL of the logged-in user. */
+/** Name, bio and avatar of the logged-in user. */
 function ProfileForm() {
   const { user } = useAuth();
   const updateProfile = useUpdateProfile();
   const bioId = useId();
+  // An avatar still uploading: saving now would lose it
+  const [uploading, setUploading] = useState(false);
 
   const {
     register,
@@ -29,9 +31,7 @@ function ProfileForm() {
     defaultValues: toProfileValues(user),
   });
 
-  // Live preview of the avatar (or initials) as the fields change
-  const [name, avatar, bio] = useWatch({ control, name: ['name', 'avatar', 'bio'] });
-  const avatarIsUrl = /^https?:\/\/\S+$/i.test(avatar.trim());
+  const bio = useWatch({ control, name: 'bio' });
 
   const onSubmit = async (values) => {
     try {
@@ -55,12 +55,26 @@ function ProfileForm() {
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
       <FormError message={errors.root?.server?.message} />
 
-      <div className="flex items-center gap-4">
-        <Avatar user={{ name, avatar: avatarIsUrl ? avatar.trim() : '' }} size="lg" />
-        <p className="text-sm text-gray-500">
-          {avatarIsUrl ? 'Avatar preview' : 'No avatar: your initials are shown instead.'}
-        </p>
-      </div>
+      <Controller
+        name="avatar"
+        control={control}
+        render={({ field }) => (
+          <ImageUpload
+            label="Avatar"
+            shape="round"
+            hint={
+              field.value
+                ? 'JPEG, PNG or WebP, up to 2 MB.'
+                : 'No avatar: your initials are shown instead. JPEG, PNG or WebP, up to 2 MB.'
+            }
+            value={field.value}
+            onChange={field.onChange}
+            error={errors.avatar?.message}
+            disabled={isSubmitting}
+            onUploadingChange={setUploading}
+          />
+        )}
+      />
 
       <Input
         label="Email"
@@ -101,17 +115,8 @@ function ProfileForm() {
         </p>
       </div>
 
-      <Input
-        label="Avatar URL"
-        type="url"
-        placeholder="https://…"
-        error={errors.avatar?.message}
-        hint="A link to an image. Leave empty to show your initials."
-        {...register('avatar')}
-      />
-
       <div className="flex justify-end">
-        <Button type="submit" loading={isSubmitting} disabled={!isDirty}>
+        <Button type="submit" loading={isSubmitting} disabled={!isDirty || uploading}>
           Save profile
         </Button>
       </div>

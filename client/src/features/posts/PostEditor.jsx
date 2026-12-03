@@ -9,6 +9,7 @@ import Button from '../../components/ui/Button.jsx';
 import TagInput from '../../components/ui/TagInput.jsx';
 import MarkdownRenderer from '../../components/MarkdownRenderer.jsx';
 import FormError from '../../components/ui/FormError.jsx';
+import ImageUpload from '../../components/ui/ImageUpload.jsx';
 
 const FIELD =
   'block w-full rounded-lg border bg-white px-3 py-2 text-gray-900 shadow-xs focus:ring-2 focus:outline-none disabled:bg-gray-100';
@@ -45,6 +46,8 @@ function PostEditor({ initialValues, onSubmit, isSubmitting = false, onDirtyChan
   const [tab, setTab] = useState('write');
   // Which button was pressed, so only that one shows a spinner
   const [pendingStatus, setPendingStatus] = useState(null);
+  // A cover image still uploading: saving now would lose it
+  const [uploading, setUploading] = useState(false);
   const { data: categories = [], isPending: categoriesLoading } = useCategories();
   const wasPublished = initialValues?.status === 'published';
 
@@ -106,13 +109,20 @@ function PostEditor({ initialValues, onSubmit, isSubmitting = false, onDirtyChan
         {...register('title')}
       />
 
-      <Input
-        label="Cover image URL"
-        type="url"
-        placeholder="https://…"
-        hint="Optional. Paste a link to an image."
-        error={errors.coverImage?.message}
-        {...register('coverImage')}
+      <Controller
+        name="coverImage"
+        control={control}
+        render={({ field }) => (
+          <ImageUpload
+            label="Cover image"
+            hint="Optional. JPEG, PNG or WebP, up to 2 MB."
+            value={field.value}
+            onChange={field.onChange}
+            error={errors.coverImage?.message}
+            disabled={busy}
+            onUploadingChange={setUploading}
+          />
+        )}
       />
 
       <div className="grid gap-6 sm:grid-cols-2">
@@ -211,18 +221,21 @@ function PostEditor({ initialValues, onSubmit, isSubmitting = false, onDirtyChan
         </p>
       </div>
 
-      <div className="flex flex-col-reverse gap-3 border-t border-gray-200 pt-6 sm:flex-row sm:justify-end">
+      <div className="flex flex-col-reverse gap-3 border-t border-gray-200 pt-6 sm:flex-row sm:items-center sm:justify-end">
+        {uploading && (
+          <p className="text-sm text-gray-500 sm:mr-auto">Waiting for the image to upload…</p>
+        )}
         <Button
           variant="secondary"
           onClick={submitAs('draft')}
-          disabled={busy}
+          disabled={busy || uploading}
           loading={pendingStatus === 'draft'}
         >
           {wasPublished ? 'Unpublish' : 'Save Draft'}
         </Button>
         <Button
           onClick={submitAs('published')}
-          disabled={busy}
+          disabled={busy || uploading}
           loading={pendingStatus === 'published'}
         >
           {wasPublished ? 'Update' : 'Publish'}
