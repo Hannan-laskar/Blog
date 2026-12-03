@@ -91,5 +91,16 @@ postSchema.index({ author: 1, createdAt: -1 });
 // filter by tag or category
 postSchema.index({ tags: 1 });
 postSchema.index({ category: 1 });
+// search (?search=): words in the title count most, then tags, then content.
+// A collection can have only one text index, so it covers all three fields.
+// English stemming, so "react" also finds "reacting".
+postSchema.index(
+  { title: 'text', tags: 'text', content: 'text' },
+  {
+    name: 'post_text_search',
+    weights: { title: 10, tags: 5, content: 1 },
+    default_language: 'english',
+  }
+);
 
 export const Post = mongoose.model('Post', postSchema);

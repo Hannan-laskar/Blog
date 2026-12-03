@@ -14,16 +14,36 @@ const readPage = (searchParams) => {
   return Number.isInteger(page) && page >= 1 ? page : 1;
 };
 
+// The current query string with `page` set (page 1 is left out), keeping
+// any other parameters such as ?q= on the search page
+const withPage = (searchParams, page) => {
+  const next = new URLSearchParams(searchParams);
+  if (page > 1) next.set('page', String(page));
+  else next.delete('page');
+  return next;
+};
+
 /**
  * A paginated grid of published posts, with the page in the URL (?page=2).
- * Used by the home, category and tag pages.
+ * Used by the home, category, tag, profile and search pages.
  *
- * @param {{ filters?: { category?: string, tag?: string, author?: string },
- *   emptyMessage: string, notFound?: React.ReactNode, narrow?: boolean }} props
+ * @param {{ filters?: { category?: string, tag?: string, author?: string, search?: string },
+ *   emptyMessage: string, notFound?: React.ReactNode, narrow?: boolean,
+ *   highlight?: string[], summary?: (info: { total: number, loading: boolean }) => React.ReactNode
+ * }} props
  *   `notFound` is shown instead when the API answers 404 (an unknown category).
  *   `narrow` is passed to PostList, for a feed beside a sidebar.
+ *   `highlight`: words to mark in the titles.
+ *   `summary`: shown above the list once there's a total, e.g. a result count.
  */
-function PostFeed({ filters = {}, emptyMessage, notFound = null, narrow = false }) {
+function PostFeed({
+  filters = {},
+  emptyMessage,
+  notFound = null,
+  narrow = false,
+  highlight,
+  summary,
+}) {
   const [searchParams, setSearchParams] = useSearchParams();
   const page = readPage(searchParams);
 
@@ -41,7 +61,7 @@ function PostFeed({ filters = {}, emptyMessage, notFound = null, narrow = false 
 
   // The page lives in the URL, so each page is a history entry: Back returns
   // to the previous page of results. Page 1 is the plain URL.
-  const goToPage = (p) => setSearchParams(p > 1 ? { page: String(p) } : {});
+  const goToPage = (p) => setSearchParams((prev) => withPage(prev, p));
 
   // Start each page of results at the top (also on Back / Forward)
   useEffect(() => {
@@ -52,7 +72,7 @@ function PostFeed({ filters = {}, emptyMessage, notFound = null, narrow = false 
   // replace, so Back doesn't return to the empty page.
   useEffect(() => {
     if (!isPlaceholderData && pastEnd) {
-      setSearchParams({ page: String(totalPages) }, { replace: true });
+      setSearchParams((prev) => withPage(prev, totalPages), { replace: true });
     }
   }, [isPlaceholderData, pastEnd, totalPages, setSearchParams]);
 
@@ -63,6 +83,7 @@ function PostFeed({ filters = {}, emptyMessage, notFound = null, narrow = false 
 
   return (
     <>
+      {summary && data && summary({ total: data.pagination.total, loading: isPlaceholderData })}
       {/* While the next page loads, the current one stays visible but faded */}
       <div
         className={isPlaceholderData ? 'opacity-60 transition-opacity' : undefined}
@@ -74,6 +95,7 @@ function PostFeed({ filters = {}, emptyMessage, notFound = null, narrow = false 
           skeletonCount={PAGE_SIZE}
           emptyMessage={emptyMessage}
           narrow={narrow}
+          highlight={highlight}
         />
       </div>
       <Pagination page={page} totalPages={totalPages} onPageChange={goToPage} />

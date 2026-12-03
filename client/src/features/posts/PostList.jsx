@@ -11,8 +11,9 @@ const GRID_NARROW = 'grid gap-6 sm:grid-cols-2 xl:grid-cols-3';
  * loading and a message when there are no posts.
  *
  * @param {{ posts?: object[], isLoading?: boolean, skeletonCount?: number,
- *   emptyMessage?: string, narrow?: boolean }} props
+ *   emptyMessage?: string, narrow?: boolean, highlight?: string[] }} props
  *   `narrow`: the list shares the row with a sidebar
+ *   `highlight`: words to mark in the titles (search results)
  */
 function PostList({
   posts = [],
@@ -20,6 +21,7 @@ function PostList({
   skeletonCount = 6,
   emptyMessage = 'No posts yet.',
   narrow = false,
+  highlight,
 }) {
   const grid = narrow ? GRID_NARROW : GRID;
 
@@ -44,7 +46,7 @@ function PostList({
   return (
     <div className={grid}>
       {posts.map((post) => (
-        <PostCard key={post._id} post={post} />
+        <PostCard key={post._id} post={post} highlight={highlight} />
       ))}
     </div>
   );

@@ -1,4 +1,13 @@
+import multer from 'multer';
 import { ApiError } from '../utils/ApiError.js';
+import { MAX_IMAGE_SIZE } from './upload.js';
+
+// Friendlier messages for Multer's error codes
+const MULTER_MESSAGES = {
+  LIMIT_FILE_SIZE: `Image must be ${MAX_IMAGE_SIZE / 1024 / 1024} MB or smaller`,
+  LIMIT_FILE_COUNT: 'Upload one image at a time',
+  LIMIT_UNEXPECTED_FILE: 'Send the image in the "image" field',
+};
 
 // Central error handler: turns any error into a consistent JSON response.
 // Express recognises it as an error handler because it takes 4 arguments,
@@ -37,6 +46,13 @@ export const errorHandler = (err, req, res, next) => {
   if (err.name === 'TokenExpiredError') {
     statusCode = 401;
     message = 'Session expired, please log in again';
+  }
+
+  // Upload rejected by Multer (middleware/upload.js): too big, too many
+  // files, or the file sent under an unexpected field name
+  if (err instanceof multer.MulterError) {
+    statusCode = 400;
+    message = MULTER_MESSAGES[err.code] || err.message;
   }
 
   // Malformed JSON body sent to express.json()

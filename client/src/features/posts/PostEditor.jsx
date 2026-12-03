@@ -1,6 +1,7 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import toast from 'react-hot-toast';
 import { getErrorMessage, getFieldErrors } from '../../api/axios.js';
 import { useCategories } from './hooks.js';
 import { postSchema, toFormValues } from './schemas.js';
@@ -9,6 +10,9 @@ import Button from '../../components/ui/Button.jsx';
 import TagInput from '../../components/ui/TagInput.jsx';
 import MarkdownRenderer from '../../components/MarkdownRenderer.jsx';
 import FormError from '../../components/ui/FormError.jsx';
+import ImageUpload from '../../components/ui/ImageUpload.jsx';
+import { checkImageFile, IMAGE_TYPES, uploadImage } from '../../api/upload.api.js';
+import { altFromFilename, imageMarkdown, insertBlock } from './markdownInsert.js';
 
 const FIELD =
   'block w-full rounded-lg border bg-white px-3 py-2 text-gray-900 shadow-xs focus:ring-2 focus:outline-none disabled:bg-gray-100';
@@ -45,6 +49,14 @@ function PostEditor({ initialValues, onSubmit, isSubmitting = false, onDirtyChan
   const [tab, setTab] = useState('write');
   // Which button was pressed, so only that one shows a spinner
   const [pendingStatus, setPendingStatus] = useState(null);
+  // A cover image still uploading: saving now would lose it
+  const [coverUploading, setCoverUploading] = useState(false);
+  // How many images for the content are uploading (several can run at once)
+  const [inlineUploads, setInlineUploads] = useState(0);
+  const uploading = coverUploading || inlineUploads > 0;
+  const contentRef = useRef(null);
+  const imageInputRef = useRef(null);
+  const placeholderCount = useRef(0);
   const { data: categories = [], isPending: categoriesLoading } = useCategories();
   const wasPublished = initialValues?.status === 'published';
 
@@ -53,6 +65,8 @@ function PostEditor({ initialValues, onSubmit, isSubmitting = false, onDirtyChan
     control,
     handleSubmit,
     setError,
+    getValues,
+    setValue,
     formState: { errors, isDirty, isSubmitting: formSubmitting },
   } = useForm({
     resolver: zodResolver(postSchema),
@@ -89,6 +103,66 @@ function PostEditor({ initialValues, onSubmit, isSubmitting = false, onDirtyChan
     }
   };
 
+  // Changes the content as if typed: marks the form dirty, and re-checks it
+  // if it currently shows an error
+  const setContent = (text) =>
+    setValue('content', text, { shouldDirty: true, shouldValidate: Boolean(errors.content) });
+
+  const placeCursor = (pos) =>
+    // After React has put the new text in the textarea
+    requestAnimationFrame(() => {
+      contentRef.current?.focus();
+      contentRef.current?.setSelectionRange(pos, pos);
+    });
+
+  /**
+   * Uploads an image and puts ![alt](url) where the cursor was. A placeholder
+   * goes in straight away, so the writer can keep typing; it's replaced by
+   * the image when the upload finishes (or removed if it fails).
+   */
+  const insertImage = async (file) => {
+    const problem = checkImageFile(file);
+    if (problem) return toast.error(problem);
+
+    const alt = altFromFilename(file.name);
+    placeholderCount.current += 1;
+    const placeholder = `![Uploading ${alt} (${placeholderCount.current})…]()`;
+
+    const textarea = contentRef.current;
+    const current = getValues('content');
+    const start = textarea?.selectionStart ?? current.length;
+    const end = textarea?.selectionEnd ?? current.length;
+    const inserted = insertBlock(current, start, end, placeholder);
+    setContent(inserted.text);
+    placeCursor(inserted.cursor);
+
+    setInlineUploads((n) => n + 1);
+    try {
+      const url = await uploadImage(file);
+      const markdown = imageMarkdown(alt, url);
+      const text = getValues('content');
+      // The writer may have deleted the placeholder meanwhile: add it at the end
+      setContent(
+        text.includes(placeholder)
+          ? text.replace(placeholder, markdown)
+          : insertBlock(text, text.length, text.length, markdown).text
+      );
+    } catch (err) {
+      setContent(getValues('content').replace(placeholder, ''));
+      toast.error(`Couldn't upload ${file.name}: ${getErrorMessage(err)}`);
+    } finally {
+      setInlineUploads((n) => n - 1);
+    }
+  };
+
+  const openImagePicker = () => {
+    // The textarea (and so the cursor position) only exists in Write
+    setTab('write');
+    imageInputRef.current?.click();
+  };
+
+  const { ref: registerContentRef, ...contentField } = register('content');
+
   const content = useWatch({ control, name: 'content' });
   const tabClass = (name) =>
     `rounded-md px-3 py-1.5 text-sm font-medium ${
@@ -106,13 +180,20 @@ function PostEditor({ initialValues, onSubmit, isSubmitting = false, onDirtyChan
         {...register('title')}
       />
 
-      <Input
-        label="Cover image URL"
-        type="url"
-        placeholder="https://…"
-        hint="Optional. Paste a link to an image."
-        error={errors.coverImage?.message}
-        {...register('coverImage')}
+      <Controller
+        name="coverImage"
+        control={control}
+        render={({ field }) => (
+          <ImageUpload
+            label="Cover image"
+            hint="Optional. JPEG, PNG or WebP, up to 2 MB."
+            value={field.value}
+            onChange={field.onChange}
+            error={errors.coverImage?.message}
+            disabled={busy}
+            onUploadingChange={setCoverUploading}
+          />
+        )}
       />
 
       <div className="grid gap-6 sm:grid-cols-2">
@@ -157,29 +238,54 @@ function PostEditor({ initialValues, onSubmit, isSubmitting = false, onDirtyChan
           <label htmlFor={`${ids}-content`} className="text-sm font-medium text-gray-700">
             Content
           </label>
-          <div
-            role="tablist"
-            aria-label="Editor mode"
-            className="flex gap-1 rounded-lg bg-gray-100 p-1"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'write'}
-              onClick={() => setTab('write')}
-              className={tabClass('write')}
+          <div className="flex items-center gap-2">
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept={IMAGE_TYPES.join(',')}
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                // Reset, so the same file can be chosen again
+                e.target.value = '';
+                if (file) insertImage(file);
+              }}
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={openImagePicker}
+              disabled={busy}
+              loading={inlineUploads > 0}
             >
-              Write
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'preview'}
-              onClick={() => setTab('preview')}
-              className={tabClass('preview')}
+              {inlineUploads > 0 ? 'Uploading…' : 'Insert image'}
+            </Button>
+            <div
+              role="tablist"
+              aria-label="Editor mode"
+              className="flex gap-1 rounded-lg bg-gray-100 p-1"
             >
-              Preview
-            </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'write'}
+                onClick={() => setTab('write')}
+                className={tabClass('write')}
+              >
+                Write
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'preview'}
+                onClick={() => setTab('preview')}
+                className={tabClass('preview')}
+              >
+                Preview
+              </button>
+            </div>
           </div>
         </div>
 
@@ -192,7 +298,12 @@ function PostEditor({ initialValues, onSubmit, isSubmitting = false, onDirtyChan
           aria-invalid={errors.content ? true : undefined}
           aria-describedby={`${ids}-content-help`}
           className={`${FIELD} ${fieldBorder(errors.content)} font-mono text-sm leading-relaxed`}
-          {...register('content')}
+          {...contentField}
+          // Both react-hook-form and insertImage (for the cursor) need the element
+          ref={(el) => {
+            registerContentRef(el);
+            contentRef.current = el;
+          }}
         />
         {tab === 'preview' && (
           <div className="min-h-[26rem] rounded-lg border border-gray-300 bg-white px-6 py-4">
@@ -211,18 +322,21 @@ function PostEditor({ initialValues, onSubmit, isSubmitting = false, onDirtyChan
         </p>
       </div>
 
-      <div className="flex flex-col-reverse gap-3 border-t border-gray-200 pt-6 sm:flex-row sm:justify-end">
+      <div className="flex flex-col-reverse gap-3 border-t border-gray-200 pt-6 sm:flex-row sm:items-center sm:justify-end">
+        {uploading && (
+          <p className="text-sm text-gray-500 sm:mr-auto">Waiting for images to upload…</p>
+        )}
         <Button
           variant="secondary"
           onClick={submitAs('draft')}
-          disabled={busy}
+          disabled={busy || uploading}
           loading={pendingStatus === 'draft'}
         >
           {wasPublished ? 'Unpublish' : 'Save Draft'}
         </Button>
         <Button
           onClick={submitAs('published')}
-          disabled={busy}
+          disabled={busy || uploading}
           loading={pendingStatus === 'published'}
         >
           {wasPublished ? 'Update' : 'Publish'}
