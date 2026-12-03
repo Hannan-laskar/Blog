@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import axios from 'axios';
 import { getErrorMessage } from '../../api/axios.js';
-import { IMAGE_TYPES, MAX_IMAGE_SIZE, uploadImage } from '../../api/upload.api.js';
+import { checkImageFile, IMAGE_TYPES, uploadImage } from '../../api/upload.api.js';
 import Button from './Button.jsx';
 
 const SHAPES = {
@@ -9,15 +9,6 @@ const SHAPES = {
   rect: { frame: 'aspect-video w-full rounded-lg', image: 'rounded-lg' },
   // Avatars
   round: { frame: 'h-28 w-28 rounded-full', image: 'rounded-full' },
-};
-
-// Why a file can't be uploaded, or null if it's fine (the server checks again)
-const checkFile = (file) => {
-  if (!IMAGE_TYPES.includes(file.type)) return 'Choose a JPEG, PNG or WebP image';
-  if (file.size > MAX_IMAGE_SIZE) {
-    return `Image must be ${MAX_IMAGE_SIZE / 1024 / 1024} MB or smaller`;
-  }
-  return null;
 };
 
 /**
@@ -78,7 +69,7 @@ function ImageUpload({
 
   const startUpload = async (file) => {
     setUploadError('');
-    const problem = checkFile(file);
+    const problem = checkImageFile(file);
     if (problem) return setUploadError(problem);
 
     const controller = new AbortController();

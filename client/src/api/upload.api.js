@@ -4,6 +4,15 @@ import { api } from './axios.js';
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const MAX_IMAGE_SIZE = 2 * 1024 * 1024; // 2 MB
 
+/** Why `file` can't be uploaded, or null if it's fine (the server checks again) */
+export const checkImageFile = (file) => {
+  if (!IMAGE_TYPES.includes(file.type)) return 'Choose a JPEG, PNG or WebP image';
+  if (file.size > MAX_IMAGE_SIZE) {
+    return `Image must be ${MAX_IMAGE_SIZE / 1024 / 1024} MB or smaller`;
+  }
+  return null;
+};
+
 /**
  * Uploads an image and resolves with its URL.
  *
