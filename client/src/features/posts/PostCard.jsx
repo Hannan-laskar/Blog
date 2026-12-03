@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
 import Avatar from '../../components/ui/Avatar.jsx';
 import AuthorLink from '../users/AuthorLink.jsx';
+import Highlight from '../../components/ui/Highlight.jsx';
 
 // Shown when a post has no cover image
 function CoverPlaceholder() {
@@ -30,7 +31,7 @@ function CoverPlaceholder() {
  * reading time. The title links to the post; the cover links there too but is
  * hidden from keyboard and screen readers so the link isn't announced twice.
  */
-function PostCard({ post }) {
+function PostCard({ post, highlight = [] }) {
   const url = `/posts/${post.slug}`;
   // Drafts (in the dashboard) have no publish date yet
   const date = post.publishedAt ?? post.createdAt;
@@ -57,7 +58,7 @@ function PostCard({ post }) {
 
         <h2 className="text-lg leading-snug">
           <Link to={url} className="text-gray-900 hover:text-brand-600">
-            {post.title}
+            <Highlight text={post.title} terms={highlight} />
           </Link>
         </h2>
 

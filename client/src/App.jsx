@@ -10,6 +10,7 @@ import PostDetailPage from './pages/PostDetailPage.jsx';
 import CategoryPage from './pages/CategoryPage.jsx';
 import TagPage from './pages/TagPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
+import SearchPage from './pages/SearchPage.jsx';
 import CreatePostPage from './pages/CreatePostPage.jsx';
 import EditPostPage from './pages/EditPostPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
@@ -25,6 +26,7 @@ function App() {
         <Route path="/category/:slug" element={<CategoryPage />} />
         <Route path="/tag/:tag" element={<TagPage />} />
         <Route path="/authors/:id" element={<ProfilePage />} />
+        <Route path="/search" element={<SearchPage />} />
 
         {/* Logged-out users only */}
         <Route element={<GuestRoute />}>

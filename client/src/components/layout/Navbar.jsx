@@ -1,4 +1,4 @@
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useMatch } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth.js';
 import UserMenu from './UserMenu.jsx';
 import CategoriesMenu from './CategoriesMenu.jsx';
@@ -14,6 +14,8 @@ const navLinkClass = ({ isActive }) =>
 
 function Navbar() {
   const { user, loading } = useAuth();
+  // The search page has its own large search box
+  const onSearchPage = Boolean(useMatch('/search'));
 
   return (
     <header className="sticky top-0 z-10 border-b border-gray-200 bg-white/90 backdrop-blur">
@@ -24,11 +26,11 @@ function Navbar() {
 
         {/* Takes the free space between the logo and the links (wider screens) */}
         <div className="flex flex-1 justify-center">
-          <SearchForm className="hidden w-full max-w-xs sm:block" />
+          {!onSearchPage && <SearchForm className="hidden w-full max-w-xs sm:block" />}
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
-          <MobileSearch />
+          {!onSearchPage && <MobileSearch />}
           {/* `end` so Home isn't marked active on every page */}
           <NavLink to="/" end className={navLinkClass}>
             Home
