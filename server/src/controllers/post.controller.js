@@ -36,16 +36,16 @@ const isSlugClash = (err) => err?.code === 11000 && 'slug' in (err.keyPattern ||
 
 /**
  * Sends one page of posts matching `filter`, plus pagination info. Shared by
- * the post lists. `sortField` is newest first, with _id breaking ties so no
- * post appears on two pages or on none.
+ * the post lists. `sort` should end with _id, so ties are broken the same way
+ * every time and no post appears on two pages or on none.
  */
-const sendPostPage = async (req, res, filter, sortField) => {
+const sendPostPage = async (req, res, filter, sort) => {
   const pageInfo = getPagination(req.query);
   const { limit, skip } = pageInfo;
 
   const [posts, total] = await Promise.all([
     Post.find(filter)
-      .sort({ [sortField]: -1, _id: -1 })
+      .sort(sort)
       .skip(skip)
       .limit(limit)
       // Lists only need the excerpt, not the full content
@@ -81,9 +81,13 @@ const readFilter = (query, name) => {
   return value.trim() || undefined;
 };
 
-// GET /api/posts?category=<slug>&tag=<tag>&author=<id>&page=&limit=
-// Published posts, newest first. The filters can be combined.
+const MAX_SEARCH_LENGTH = 100;
+
+// GET /api/posts?search=<text>&category=<slug>&tag=<tag>&author=<id>&page=&limit=
+// Published posts, newest first; with ?search, best matches first. The
+// filters can be combined.
 export const getPosts = async (req, res) => {
+  const search = readFilter(req.query, 'search');
   const category = readFilter(req.query, 'category');
   // Tags are stored lowercase; allow ?tag=%23React as well as ?tag=react
   const tag = readFilter(req.query, 'tag')?.replace(/^#/, '').toLowerCase();
@@ -109,7 +113,25 @@ export const getPosts = async (req, res) => {
     filter.author = author;
   }
 
-  return sendPostPage(req, res, filter, 'publishedAt');
+  if (search) {
+    if (search.length > MAX_SEARCH_LENGTH) {
+      throw new ApiError(400, 'Validation failed', [
+        { field: 'search', message: `Search must be at most ${MAX_SEARCH_LENGTH} characters` },
+      ]);
+    }
+    // Uses the text index on title, tags and content (Post.js). MongoDB
+    // ignores case and common words, matches word stems, and supports
+    // "exact phrases" and -excluded words.
+    filter.$text = { $search: search };
+    // Most relevant first; equally relevant posts newest first
+    return sendPostPage(req, res, filter, {
+      score: { $meta: 'textScore' },
+      publishedAt: -1,
+      _id: -1,
+    });
+  }
+
+  return sendPostPage(req, res, filter, { publishedAt: -1, _id: -1 });
 };
 
 const STATUSES = ['draft', 'published'];
@@ -125,7 +147,7 @@ export const getMyPosts = (req, res) => {
   }
 
   const filter = { author: req.user._id, ...(status && { status }) };
-  return sendPostPage(req, res, filter, 'updatedAt');
+  return sendPostPage(req, res, filter, { updatedAt: -1, _id: -1 });
 };
 
 // GET /api/posts/:slug (optionalAuth)
