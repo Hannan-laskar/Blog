@@ -1,6 +1,7 @@
 import { Category } from '../models/Category.js';
 import { Comment } from '../models/Comment.js';
 import { Post } from '../models/Post.js';
+import { User } from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
 import { checkOwnership } from '../utils/ownership.js';
 import { getPagination, paginationInfo } from '../utils/pagination.js';
@@ -265,7 +266,11 @@ export const deletePost = async (req, res) => {
   // Post first: if deleting the comments then fails, they are left
   // unreachable (their post is gone) rather than the post losing its comments
   await post.deleteOne();
-  await Comment.deleteMany({ post: post._id });
+  await Promise.all([
+    Comment.deleteMany({ post: post._id }),
+    // Only the users who saved it (indexed), not every user
+    User.updateMany({ bookmarks: post._id }, { $pull: { bookmarks: post._id } }),
+  ]);
 
   res.json({ success: true, message: 'Post deleted' });
 };
@@ -305,4 +310,37 @@ export const toggleLike = async (req, res) => {
 
   const liked = post.likes.some((id) => id.equals(userId));
   res.json({ success: true, data: { liked, likeCount: post.likes.length } });
+};
+
+// POST /api/posts/:id/bookmark (protect)
+// Saves the post to the user's bookmarks, or removes it if already saved.
+export const toggleBookmark = async (req, res) => {
+  // Only published posts can be saved; a draft gets the same 404 as a
+  // missing post. An invalid id is a CastError: also a 404.
+  const post = await Post.exists({ _id: req.params.id, status: 'published' });
+  if (!post) throw new ApiError(404, 'Post not found');
+
+  // One atomic update, as for likes: remove the post if it's there,
+  // otherwise add it at the end (newest), so quick repeated clicks can't
+  // race and a post is never saved twice
+  const user = await User.findOneAndUpdate(
+    { _id: req.user._id },
+    [
+      {
+        $set: {
+          bookmarks: {
+            $cond: [
+              { $in: [post._id, '$bookmarks'] },
+              { $filter: { input: '$bookmarks', cond: { $ne: ['$$this', post._id] } } },
+              { $concatArrays: ['$bookmarks', [post._id]] },
+            ],
+          },
+        },
+      },
+    ],
+    { new: true, projection: { bookmarks: 1 }, updatePipeline: true }
+  ).lean();
+
+  const bookmarked = user.bookmarks.some((id) => id.equals(post._id));
+  res.json({ success: true, data: { bookmarked } });
 };
