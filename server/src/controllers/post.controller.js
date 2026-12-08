@@ -3,7 +3,8 @@ import { Comment } from '../models/Comment.js';
 import { Post } from '../models/Post.js';
 import { User } from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
-import { checkOwnership } from '../utils/ownership.js';
+import { postViews } from '../utils/viewTracker.js';
+import { checkOwnership, isOwner } from '../utils/ownership.js';
 import { getPagination, paginationInfo } from '../utils/pagination.js';
 import {
   calcReadingTime,
@@ -153,6 +154,19 @@ export const getMyPosts = (req, res) => {
   return sendPostPage(req, res, filter, { updatedAt: -1, _id: -1 });
 };
 
+/**
+ * Whether opening `post` now is a new view: published posts only, never the
+ * author reading their own post, and once per viewer (the user, or for
+ * guests their IP address) per post every 30 minutes, so reloads and
+ * refetches of the page don't count again.
+ */
+const shouldCountView = (post, req) => {
+  if (post.status !== 'published') return false;
+  if (req.user && isOwner(post, req.user)) return false;
+  const viewer = req.user ? `user:${req.user._id}` : `ip:${req.ip}`;
+  return postViews.shouldCount(String(post._id), viewer);
+};
+
 // GET /api/posts/:slug (optionalAuth)
 export const getPostBySlug = async (req, res) => {
   const post = await Post.findOne({ slug: req.params.slug.toLowerCase() })
@@ -164,6 +178,12 @@ export const getPostBySlug = async (req, res) => {
   // A draft gets the same 404 as a missing post, so others can't tell it exists
   if (!post || (post.status !== 'published' && !canSeeDraft(post, req.user))) {
     throw new ApiError(404, 'Post not found');
+  }
+
+  if (shouldCountView(post, req)) {
+    await Post.updateOne({ _id: post._id }, { $inc: { views: 1 } });
+    // Send the count including this view
+    post.views += 1;
   }
 
   // isLiked: whether the logged-in user (if any) likes it
