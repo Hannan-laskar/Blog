@@ -49,3 +49,12 @@ export const updatePost = async (id, data) => {
 export const deletePost = async (id) => {
   await api.delete(`/posts/${id}`);
 };
+
+/**
+ * Likes the post, or takes the like back.
+ * @returns {Promise<{ liked: boolean, likeCount: number }>}
+ */
+export const toggleLike = async (id) => {
+  const res = await api.post(`/posts/${id}/like`);
+  return res.data.data;
+};

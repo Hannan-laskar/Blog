@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../hooks/useAuth.js';
 import { useDeletePost, usePost } from '../features/posts/hooks.js';
 import CommentSection from '../features/comments/CommentSection.jsx';
+import LikeButton from '../features/posts/LikeButton.jsx';
 import MarkdownRenderer from '../components/MarkdownRenderer.jsx';
 import Avatar from '../components/ui/Avatar.jsx';
 import AuthorLink from '../features/users/AuthorLink.jsx';
@@ -119,6 +120,16 @@ function PostDetailPage() {
       </header>
 
       <MarkdownRenderer content={post.content} className="mt-8" />
+
+      {/* Drafts can't be liked (the API answers 404) */}
+      {!isDraft && (
+        <div className="mt-10 flex items-center gap-3">
+          <LikeButton post={post} slug={slug} />
+          <span className="text-sm text-gray-500">
+            {post.isLiked ? 'You like this post' : 'Like this post?'}
+          </span>
+        </div>
+      )}
 
       {post.tags.length > 0 && (
         <ul className="mt-10 flex flex-wrap gap-2" aria-label="Tags">

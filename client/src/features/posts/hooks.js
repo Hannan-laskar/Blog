@@ -1,7 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as postsApi from '../../api/posts.api.js';
 import { getCategories } from '../../api/categories.api.js';
+import toast from 'react-hot-toast';
 import { userKeys } from '../users/hooks.js';
+import { getErrorMessage } from '../../api/axios.js';
 
 /**
  * Query keys in one place. Everything about published posts starts with
@@ -107,6 +109,56 @@ export const useDeletePost = () => {
       return Promise.all([
         refresh((query) => !isDeletedPost(query)),
         queryClient.invalidateQueries({ predicate: isDeletedPost, refetchType: 'none' }),
+      ]);
+    },
+  });
+};
+
+/**
+ * Likes or unlikes a post, updating the page at once (optimistic UI).
+ * mutate(post) with the post shown on the page; `slug` is the detail
+ * query's key (the slug in the URL).
+ *
+ * The heart flips in the cache before the request goes out. If the request
+ * fails, the cache is put back and an error toast is shown. When the last
+ * pending click on this post settles, the posts are refetched to pick up
+ * the server's count (likes from other people included).
+ */
+export const useToggleLike = (slug) => {
+  const queryClient = useQueryClient();
+  const queryKey = postKeys.detail(slug);
+  const mutationKey = ['toggleLike', slug];
+
+  return useMutation({
+    mutationKey,
+    mutationFn: (post) => postsApi.toggleLike(post._id),
+    onMutate: async () => {
+      // A refetch landing now would overwrite the optimistic change
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData(queryKey);
+      queryClient.setQueryData(queryKey, (post) =>
+        post
+          ? {
+              ...post,
+              isLiked: !post.isLiked,
+              likeCount: post.likeCount + (post.isLiked ? -1 : 1),
+            }
+          : post
+      );
+      return { previous };
+    },
+    onError: (err, _post, context) => {
+      if (context?.previous) queryClient.setQueryData(queryKey, context.previous);
+      toast.error(`Couldn't update your like: ${getErrorMessage(err)}`);
+    },
+    onSettled: () => {
+      // With several quick clicks, refetching after the first would undo
+      // the later ones on screen until they finish: wait for the last one.
+      // (isMutating still counts the one settling now.)
+      if (queryClient.isMutating({ mutationKey }) > 1) return;
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: postKeys.all }),
+        queryClient.invalidateQueries({ queryKey: postKeys.myAll }),
       ]);
     },
   });
