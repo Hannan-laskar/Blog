@@ -17,3 +17,12 @@ export const commentRules = [
     .isLength({ max: MAX_COMMENT_LENGTH })
     .withMessage(`Comment must be at most ${MAX_COMMENT_LENGTH} characters`),
 ];
+
+// Adding a comment: the content, and optionally the comment it replies to
+export const createCommentRules = [
+  ...commentRules,
+  body('parentComment')
+    .optional({ values: 'null' })
+    .custom((value) => typeof value === 'string' && /^[a-f\d]{24}$/i.test(value))
+    .withMessage('parentComment must be a comment id'),
+];
