@@ -3,7 +3,7 @@ import { format } from 'date-fns';
 import Avatar from '../../components/ui/Avatar.jsx';
 import AuthorLink from '../users/AuthorLink.jsx';
 import Highlight from '../../components/ui/Highlight.jsx';
-import { HeartIcon } from './LikeButton.jsx';
+import PostStats from './PostStats.jsx';
 
 // Shown when a post has no cover image
 function CoverPlaceholder() {
@@ -78,14 +78,9 @@ function PostCard({ post, highlight = [] }) {
               {post.readingTime} min read
             </p>
           </div>
-          {typeof post.likeCount === 'number' && (
-            <span className="ml-auto inline-flex shrink-0 items-center gap-1" title="Likes">
-              <HeartIcon className="h-4 w-4" />
-              <span className="tabular-nums">{post.likeCount}</span>
-              <span className="sr-only">{post.likeCount === 1 ? 'like' : 'likes'}</span>
-            </span>
-          )}
         </div>
+
+        <PostStats post={post} className="mt-4 border-t border-gray-100 pt-3" />
       </div>
     </article>
   );

@@ -10,6 +10,7 @@ import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
 import { getErrorMessage } from '../api/axios.js';
 import ErrorState from '../components/ui/ErrorState.jsx';
 import { buttonClass } from '../components/ui/buttonStyles.js';
+import PostStats from '../features/posts/PostStats.jsx';
 
 const PAGE_SIZE = 10;
 
@@ -188,6 +189,14 @@ function DashboardPage() {
                         {formatDistanceToNow(new Date(post.updatedAt), { addSuffix: true })}
                       </time>
                     </p>
+                  </div>
+                  {/* Stats column: drafts have no readers yet */}
+                  <div className="sm:w-44 sm:shrink-0">
+                    {post.status === 'published' ? (
+                      <PostStats post={post} only={['views', 'likeCount', 'commentCount']} />
+                    ) : (
+                      <p className="text-xs text-gray-400">Not published</p>
+                    )}
                   </div>
                   <div className="flex gap-2">
                     <Link

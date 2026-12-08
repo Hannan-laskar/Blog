@@ -7,6 +7,7 @@ import { useDeletePost, usePost } from '../features/posts/hooks.js';
 import CommentSection from '../features/comments/CommentSection.jsx';
 import LikeButton from '../features/posts/LikeButton.jsx';
 import BookmarkButton from '../features/posts/BookmarkButton.jsx';
+import PostStats from '../features/posts/PostStats.jsx';
 import MarkdownRenderer from '../components/MarkdownRenderer.jsx';
 import Avatar from '../components/ui/Avatar.jsx';
 import AuthorLink from '../features/users/AuthorLink.jsx';
@@ -101,6 +102,9 @@ function PostDetailPage() {
               </p>
             </div>
           </div>
+
+          {/* Drafts have no readers yet */}
+          {!isDraft && <PostStats post={post} size="md" />}
 
           {canManagePost && (
             <div className="flex gap-2">
