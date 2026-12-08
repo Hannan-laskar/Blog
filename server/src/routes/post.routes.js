@@ -5,6 +5,7 @@ import {
   getMyPosts,
   getPostBySlug,
   getPosts,
+  toggleLike,
   updatePost,
 } from '../controllers/post.controller.js';
 import { postCommentRoutes } from './comment.routes.js';
@@ -20,6 +21,7 @@ router.get('/me', protect, getMyPosts);
 router.post('/', protect, createPostRules, validate, createPost);
 router.patch('/:id', protect, updatePostRules, validate, updatePost);
 router.delete('/:id', protect, deletePost);
+router.post('/:id/like', protect, toggleLike);
 
 // /api/posts/:postId/comments
 router.use('/:postId/comments', postCommentRoutes);

@@ -266,3 +266,40 @@ export const deletePost = async (req, res) => {
 
   res.json({ success: true, message: 'Post deleted' });
 };
+
+// POST /api/posts/:id/like (protect)
+// Likes the post, or takes the like back if the user already liked it.
+export const toggleLike = async (req, res) => {
+  const userId = req.user._id;
+
+  // One atomic update decides and applies the toggle inside MongoDB: if the
+  // user is in `likes`, filter them out ($pull), otherwise append them
+  // ($addToSet). A separate "is it liked?" read followed by an update could
+  // see a stale answer when the same user clicks twice quickly; this can't,
+  // and a user is never in `likes` twice.
+  const isLiked = { $in: [userId, '$likes'] };
+  const post = await Post.findOneAndUpdate(
+    // Only published posts can be liked; a draft gets the same 404 as a
+    // missing post. An invalid id is a CastError: also a 404.
+    { _id: req.params.id, status: 'published' },
+    [
+      {
+        $set: {
+          likes: {
+            $cond: [
+              isLiked,
+              { $filter: { input: '$likes', cond: { $ne: ['$$this', userId] } } },
+              { $concatArrays: ['$likes', [userId]] },
+            ],
+          },
+        },
+      },
+    ],
+    // updatePipeline: Mongoose only runs an update pipeline when asked to
+    { new: true, projection: { likes: 1 }, updatePipeline: true }
+  ).lean();
+  if (!post) throw new ApiError(404, 'Post not found');
+
+  const liked = post.likes.some((id) => id.equals(userId));
+  res.json({ success: true, data: { liked, likeCount: post.likes.length } });
+};
