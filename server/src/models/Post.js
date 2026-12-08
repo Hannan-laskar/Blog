@@ -92,6 +92,8 @@ const postSchema = new mongoose.Schema(
 // Indexes for the common queries:
 // home feed: published posts, newest first
 postSchema.index({ status: 1, publishedAt: -1 });
+// "Popular" tab and widget: most viewed first
+postSchema.index({ status: 1, views: -1, publishedAt: -1 });
 // an author's posts (dashboard, profile)
 postSchema.index({ author: 1, createdAt: -1 });
 // filter by tag or category

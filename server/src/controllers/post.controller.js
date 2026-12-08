@@ -87,10 +87,24 @@ const readFilter = (query, name) => {
 
 const MAX_SEARCH_LENGTH = 100;
 
-// GET /api/posts?search=<text>&category=<slug>&tag=<tag>&author=<id>&page=&limit=
-// Published posts, newest first; with ?search, best matches first. The
-// filters can be combined.
+// ?sort= values. Each ends with _id, so the order is always the same.
+const SORTS = {
+  latest: { publishedAt: -1, _id: -1 },
+  // Most viewed first; equally viewed posts newest first
+  popular: { views: -1, publishedAt: -1, _id: -1 },
+};
+
+// GET /api/posts?search=<text>&category=<slug>&tag=<tag>&author=<id>&sort=&page=&limit=
+// Published posts, newest first (?sort=latest, the default) or most viewed
+// first (?sort=popular); with ?search, best matches first unless a sort is
+// given. The filters can be combined.
 export const getPosts = async (req, res) => {
+  const sort = readFilter(req.query, 'sort');
+  if (sort !== undefined && !Object.hasOwn(SORTS, sort)) {
+    throw new ApiError(400, 'Validation failed', [
+      { field: 'sort', message: `Sort must be one of: ${Object.keys(SORTS).join(', ')}` },
+    ]);
+  }
   const search = readFilter(req.query, 'search');
   const category = readFilter(req.query, 'category');
   // Tags are stored lowercase; allow ?tag=%23React as well as ?tag=react
@@ -127,15 +141,18 @@ export const getPosts = async (req, res) => {
     // ignores case and common words, matches word stems, and supports
     // "exact phrases" and -excluded words.
     filter.$text = { $search: search };
-    // Most relevant first; equally relevant posts newest first
-    return sendPostPage(req, res, filter, {
-      score: { $meta: 'textScore' },
-      publishedAt: -1,
-      _id: -1,
-    });
+    // Most relevant first (equally relevant posts newest first), unless the
+    // client asked for a sort
+    if (!sort) {
+      return sendPostPage(req, res, filter, {
+        score: { $meta: 'textScore' },
+        publishedAt: -1,
+        _id: -1,
+      });
+    }
   }
 
-  return sendPostPage(req, res, filter, { publishedAt: -1, _id: -1 });
+  return sendPostPage(req, res, filter, SORTS[sort ?? 'latest']);
 };
 
 const STATUSES = ['draft', 'published'];
