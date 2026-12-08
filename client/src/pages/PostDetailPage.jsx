@@ -6,6 +6,7 @@ import { useAuth } from '../hooks/useAuth.js';
 import { useDeletePost, usePost } from '../features/posts/hooks.js';
 import CommentSection from '../features/comments/CommentSection.jsx';
 import LikeButton from '../features/posts/LikeButton.jsx';
+import BookmarkButton from '../features/posts/BookmarkButton.jsx';
 import MarkdownRenderer from '../components/MarkdownRenderer.jsx';
 import Avatar from '../components/ui/Avatar.jsx';
 import AuthorLink from '../features/users/AuthorLink.jsx';
@@ -121,13 +122,11 @@ function PostDetailPage() {
 
       <MarkdownRenderer content={post.content} className="mt-8" />
 
-      {/* Drafts can't be liked (the API answers 404) */}
+      {/* Drafts can't be liked or saved (the API answers 404) */}
       {!isDraft && (
         <div className="mt-10 flex items-center gap-3">
           <LikeButton post={post} slug={slug} />
-          <span className="text-sm text-gray-500">
-            {post.isLiked ? 'You like this post' : 'Like this post?'}
-          </span>
+          <BookmarkButton post={post} slug={slug} />
         </div>
       )}
 

@@ -25,9 +25,10 @@ const withPage = (searchParams, page) => {
 
 /**
  * A paginated grid of published posts, with the page in the URL (?page=2).
- * Used by the home, category, tag, profile and search pages.
+ * Used by the home, category, tag, profile, search and bookmarks pages.
  *
  * @param {{ filters?: { category?: string, tag?: string, author?: string, search?: string },
+ *   useFeed?: (params: object) => object,
  *   emptyMessage: string, notFound?: React.ReactNode, narrow?: boolean,
  *   highlight?: string[], summary?: (info: { total: number, loading: boolean }) => React.ReactNode
  * }} props
@@ -35,6 +36,10 @@ const withPage = (searchParams, page) => {
  *   `narrow` is passed to PostList, for a feed beside a sidebar.
  *   `highlight`: words to mark in the titles.
  *   `summary`: shown above the list once there's a total, e.g. a result count.
+ *   `useFeed`: the query hook that loads a page ({ posts, pagination }) from
+ *   `{ ...filters, page, limit }`; published posts (usePosts) by default.
+ *   Pass a hook defined at module level, and keep it the same for the
+ *   lifetime of the component (it's called like any other hook).
  */
 function PostFeed({
   filters = {},
@@ -43,11 +48,12 @@ function PostFeed({
   narrow = false,
   highlight,
   summary,
+  useFeed = usePosts,
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const page = readPage(searchParams);
 
-  const { data, isPending, isError, error, refetch, isPlaceholderData } = usePosts({
+  const { data, isPending, isError, error, refetch, isPlaceholderData } = useFeed({
     ...filters,
     page,
     limit: PAGE_SIZE,

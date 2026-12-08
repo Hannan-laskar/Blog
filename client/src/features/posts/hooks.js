@@ -16,6 +16,8 @@ export const postKeys = {
   detail: (slug) => ['posts', 'detail', slug],
   myAll: ['myPosts'],
   mine: (params = {}) => ['myPosts', params],
+  bookmarksAll: ['bookmarks'],
+  bookmarks: (params = {}) => ['bookmarks', params],
 };
 export const categoryKeys = { all: ['categories'] };
 
@@ -115,51 +117,86 @@ export const useDeletePost = () => {
 };
 
 /**
- * Likes or unlikes a post, updating the page at once (optimistic UI).
- * mutate(post) with the post shown on the page; `slug` is the detail
+ * A post toggle (like, bookmark) that updates the page at once (optimistic
+ * UI). mutate(post) with the post shown on the page; `slug` is the detail
  * query's key (the slug in the URL).
  *
- * The heart flips in the cache before the request goes out. If the request
- * fails, the cache is put back and an error toast is shown. When the last
- * pending click on this post settles, the posts are refetched to pick up
- * the server's count (likes from other people included).
+ * `flip(post)` returns the post as it will be after the toggle; it's put in
+ * the cache before the request goes out. If the request fails, the cache is
+ * put back and an error toast is shown. When the last pending click on this
+ * post settles, the post and the lists that show it (like counts, saved
+ * posts) are refetched to pick up the server's data. Waiting for the last click matters: with several quick
+ * clicks, refetching after the first would undo the later ones on screen
+ * until they finish. That includes the other toggles on the same post (a
+ * like finishing while a save is still on its way).
  */
-export const useToggleLike = (slug) => {
+// Refetched after likes and saves: the post itself (it's under 'posts'), the
+// lists showing like counts, and the saved posts. One set for every toggle,
+// because the last toggle on a post refreshes for the others too.
+const TOGGLE_REFRESH = [postKeys.all, postKeys.myAll, postKeys.bookmarksAll];
+
+const useOptimisticPostToggle = ({ slug, name, request, flip, errorMessage }) => {
   const queryClient = useQueryClient();
   const queryKey = postKeys.detail(slug);
-  const mutationKey = ['toggleLike', slug];
+  // ['postToggle', slug] is shared by every toggle on this post
+  const mutationKey = ['postToggle', slug, name];
 
   return useMutation({
     mutationKey,
-    mutationFn: (post) => postsApi.toggleLike(post._id),
+    mutationFn: (post) => request(post._id),
     onMutate: async () => {
       // A refetch landing now would overwrite the optimistic change
       await queryClient.cancelQueries({ queryKey });
       const previous = queryClient.getQueryData(queryKey);
-      queryClient.setQueryData(queryKey, (post) =>
-        post
-          ? {
-              ...post,
-              isLiked: !post.isLiked,
-              likeCount: post.likeCount + (post.isLiked ? -1 : 1),
-            }
-          : post
-      );
+      queryClient.setQueryData(queryKey, (post) => (post ? flip(post) : post));
       return { previous };
     },
     onError: (err, _post, context) => {
       if (context?.previous) queryClient.setQueryData(queryKey, context.previous);
-      toast.error(`Couldn't update your like: ${getErrorMessage(err)}`);
+      toast.error(`${errorMessage}: ${getErrorMessage(err)}`);
     },
     onSettled: () => {
-      // With several quick clicks, refetching after the first would undo
-      // the later ones on screen until they finish: wait for the last one.
-      // (isMutating still counts the one settling now.)
-      if (queryClient.isMutating({ mutationKey }) > 1) return;
-      return Promise.all([
-        queryClient.invalidateQueries({ queryKey: postKeys.all }),
-        queryClient.invalidateQueries({ queryKey: postKeys.myAll }),
-      ]);
+      // Any toggle on this post still running? (isMutating still counts the
+      // one settling now.) Then leave the refetch to the last one.
+      if (queryClient.isMutating({ mutationKey: ['postToggle', slug] }) > 1) return;
+      return Promise.all(
+        TOGGLE_REFRESH.map((queryKey) => queryClient.invalidateQueries({ queryKey }))
+      );
     },
   });
 };
+
+/**
+ * Likes or unlikes a post (optimistic). Afterwards every post list is
+ * refreshed too, since cards show the like count.
+ */
+export const useToggleLike = (slug) =>
+  useOptimisticPostToggle({
+    slug,
+    name: 'toggleLike',
+    request: postsApi.toggleLike,
+    flip: (post) => ({
+      ...post,
+      isLiked: !post.isLiked,
+      likeCount: post.likeCount + (post.isLiked ? -1 : 1),
+    }),
+    errorMessage: "Couldn't update your like",
+  });
+
+/** Saves a post to the user's bookmarks, or removes it (optimistic). */
+export const useToggleBookmark = (slug) =>
+  useOptimisticPostToggle({
+    slug,
+    name: 'toggleBookmark',
+    request: postsApi.toggleBookmark,
+    flip: (post) => ({ ...post, isBookmarked: !post.isBookmarked }),
+    errorMessage: "Couldn't update your bookmarks",
+  });
+
+/** The logged-in user's saved posts, most recently saved first. */
+export const useMyBookmarks = (params) =>
+  useQuery({
+    queryKey: postKeys.bookmarks(params),
+    queryFn: () => postsApi.getMyBookmarks(params),
+    placeholderData: keepPreviousData,
+  });
