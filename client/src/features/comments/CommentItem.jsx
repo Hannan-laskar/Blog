@@ -7,20 +7,34 @@ import Avatar from '../../components/ui/Avatar.jsx';
 import AuthorLink from '../users/AuthorLink.jsx';
 import ConfirmDialog from '../../components/ui/ConfirmDialog.jsx';
 import CommentForm from './CommentForm.jsx';
-import { useDeleteComment, useUpdateComment } from './hooks.js';
+import { useAddComment, useDeleteComment, useUpdateComment } from './hooks.js';
 import { canManage, isOwner } from '../../utils/permissions.js';
 
 // Text-style buttons for the comment's actions
 const ACTION =
   'rounded text-sm font-medium text-gray-500 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-60';
 
-/** One comment: author, time, text, and Edit / Delete when allowed. */
-function CommentItem({ comment, postId }) {
+/**
+ * One comment: author, time, text, Edit / Delete when allowed, and for a
+ * top-level comment a Reply button and its replies (indented, behind a
+ * "View N replies" toggle).
+ *
+ * @param {{ comment: object, postId: string, canReply?: boolean, isReply?: boolean }} props
+ *   canReply: the viewer may reply (logged in, post published)
+ */
+function CommentItem({ comment, postId, canReply = false, isReply = false }) {
   const { user } = useAuth();
   const updateComment = useUpdateComment(postId);
   const deleteComment = useDeleteComment(postId);
+  const addReply = useAddComment(postId);
   const [editing, setEditing] = useState(false);
+  const [replying, setReplying] = useState(false);
+  const [showReplies, setShowReplies] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const replies = comment.replies ?? [];
+  // Replies go one level deep: no Reply on a reply
+  const showReplyButton = canReply && !isReply;
 
   // The API also checks these; here they only decide which buttons to show.
   // Admins may delete anyone's comment but not edit it.
@@ -36,6 +50,13 @@ function CommentItem({ comment, postId }) {
     setEditing(false);
   };
 
+  const handleReply = async (content) => {
+    await addReply.mutateAsync({ content, parentComment: comment._id });
+    setReplying(false);
+    // Show the conversation, new reply included
+    setShowReplies(true);
+  };
+
   const handleDelete = async () => {
     try {
       await deleteComment.mutateAsync(comment._id);
@@ -47,7 +68,7 @@ function CommentItem({ comment, postId }) {
   };
 
   return (
-    <li className="flex gap-3 py-5">
+    <li className={`flex gap-3 ${isReply ? 'py-3' : 'py-5'}`}>
       <Avatar user={comment.author} size="sm" />
 
       <div className="min-w-0 flex-1">
@@ -79,8 +100,18 @@ function CommentItem({ comment, postId }) {
             {/* Plain text, not Markdown; keep the line breaks people typed */}
             <p className="mt-1 whitespace-pre-line break-words text-gray-800">{comment.content}</p>
 
-            {(canEdit || canDelete) && (
+            {(showReplyButton || canEdit || canDelete) && (
               <div className="mt-2 flex gap-4">
+                {showReplyButton && (
+                  <button
+                    type="button"
+                    className={ACTION}
+                    aria-expanded={replying}
+                    onClick={() => setReplying((r) => !r)}
+                  >
+                    Reply
+                  </button>
+                )}
                 {canEdit && (
                   <button type="button" className={ACTION} onClick={() => setEditing(true)}>
                     Edit
@@ -100,12 +131,57 @@ function CommentItem({ comment, postId }) {
             )}
           </>
         )}
+
+        {replying && (
+          <div className="mt-3">
+            <CommentForm
+              label={`Reply to ${comment.author?.name ?? 'this comment'}`}
+              submitLabel="Reply"
+              placeholder="Write a reply…"
+              autoFocus
+              onSubmit={handleReply}
+              onCancel={() => setReplying(false)}
+            />
+          </div>
+        )}
+
+        {replies.length > 0 && (
+          <div className="mt-3">
+            <button
+              type="button"
+              className={`${ACTION} text-brand-700 hover:text-brand-800`}
+              aria-expanded={showReplies}
+              aria-controls={`replies-${comment._id}`}
+              onClick={() => setShowReplies((s) => !s)}
+            >
+              {showReplies
+                ? 'Hide replies'
+                : `View ${replies.length} ${replies.length === 1 ? 'reply' : 'replies'}`}
+            </button>
+            {showReplies && (
+              // Indented under the comment, with a line down the left
+              <ul
+                id={`replies-${comment._id}`}
+                aria-label={`Replies to ${comment.author?.name ?? 'this comment'}`}
+                className="mt-1 border-l-2 border-gray-100 pl-4"
+              >
+                {replies.map((reply) => (
+                  <CommentItem key={reply._id} comment={reply} postId={postId} isReply />
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </div>
 
       <ConfirmDialog
         open={confirmOpen}
-        title="Delete comment?"
-        message="This comment will be permanently deleted. This can't be undone."
+        title={isReply ? 'Delete reply?' : 'Delete comment?'}
+        message={
+          replies.length > 0
+            ? `This comment and its ${replies.length} ${replies.length === 1 ? 'reply' : 'replies'} will be permanently deleted. This can't be undone.`
+            : `This ${isReply ? 'reply' : 'comment'} will be permanently deleted. This can't be undone.`
+        }
         confirmLabel="Delete"
         loading={deleteComment.isPending}
         onConfirm={handleDelete}

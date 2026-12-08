@@ -23,6 +23,7 @@ function CommentForm({
   label = 'Add a comment',
   onCancel,
   autoFocus = false,
+  placeholder = 'Share your thoughts…',
 }) {
   const id = useId();
   const [content, setContent] = useState(initialValue);
@@ -72,7 +73,7 @@ function CommentForm({
           if (error) setError('');
         }}
         onKeyDown={handleKeyDown}
-        placeholder="Share your thoughts…"
+        placeholder={placeholder}
         // Focus the edit box when it opens, like most comment UIs
         autoFocus={autoFocus}
         readOnly={submitting}
