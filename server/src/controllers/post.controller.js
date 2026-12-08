@@ -9,6 +9,7 @@ import {
   canSeeDraft,
   generateUniqueSlug,
   makeExcerpt,
+  toPostResponse,
 } from '../utils/postHelpers.js';
 
 // The only fields a client may set. Everything else (author, slug, likes,
@@ -58,7 +59,8 @@ const sendPostPage = async (req, res, filter, sort) => {
 
   res.json({
     success: true,
-    data: posts,
+    // likeCount, not who liked each post
+    data: posts.map((post) => toPostResponse(post)),
     pagination: paginationInfo(pageInfo, total),
   });
 };
@@ -163,7 +165,8 @@ export const getPostBySlug = async (req, res) => {
     throw new ApiError(404, 'Post not found');
   }
 
-  res.json({ success: true, data: post });
+  // isLiked: whether the logged-in user (if any) likes it
+  res.json({ success: true, data: toPostResponse(post, req.user ?? null) });
 };
 
 /**
@@ -204,7 +207,7 @@ export const createPost = async (req, res) => {
   await saveWithSlug(post, true);
   await populatePost(post);
 
-  res.status(201).json({ success: true, data: post });
+  res.status(201).json({ success: true, data: toPostResponse(post, req.user) });
 };
 
 /**
@@ -252,7 +255,7 @@ export const updatePost = async (req, res) => {
   await saveWithSlug(post, titleChanged);
   await populatePost(post);
 
-  res.json({ success: true, data: post });
+  res.json({ success: true, data: toPostResponse(post, req.user) });
 };
 
 // DELETE /api/posts/:id (protect)

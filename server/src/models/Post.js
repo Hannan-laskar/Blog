@@ -75,8 +75,14 @@ const postSchema = new mongoose.Schema(
   {
     timestamps: true,
     toJSON: {
+      // A safety net: controllers send toPostResponse(), but a post sent any
+      // other way still never shows who liked it, only how many
       transform(doc, ret) {
         delete ret.__v;
+        if (Array.isArray(ret.likes)) {
+          ret.likeCount = ret.likes.length;
+          delete ret.likes;
+        }
         return ret;
       },
     },
