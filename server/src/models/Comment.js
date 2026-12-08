@@ -14,8 +14,8 @@ const commentSchema = new mongoose.Schema(
     },
     post: { type: ObjectId, ref: 'Post', required: true },
     author: { type: ObjectId, ref: 'User', required: true },
-    // The comment this one replies to; null for a top-level comment.
-    // Replies arrive in Phase 6.
+    // The comment this one replies to; null for a top-level comment. Only one
+    // level: a reply's parent is always a top-level comment.
     parentComment: { type: ObjectId, ref: 'Comment', default: null },
   },
   {
@@ -31,5 +31,7 @@ const commentSchema = new mongoose.Schema(
 
 // A post's comments, newest first (the comment list under each post)
 commentSchema.index({ post: 1, createdAt: -1 });
+// The replies to a page of comments, oldest first
+commentSchema.index({ parentComment: 1, createdAt: 1 });
 
 export const Comment = mongoose.model('Comment', commentSchema);

@@ -49,3 +49,31 @@ export const updatePost = async (id, data) => {
 export const deletePost = async (id) => {
   await api.delete(`/posts/${id}`);
 };
+
+/**
+ * Likes the post, or takes the like back.
+ * @returns {Promise<{ liked: boolean, likeCount: number }>}
+ */
+export const toggleLike = async (id) => {
+  const res = await api.post(`/posts/${id}/like`);
+  return res.data.data;
+};
+
+/**
+ * Saves the post to the logged-in user's bookmarks, or removes it.
+ * @returns {Promise<{ bookmarked: boolean }>}
+ */
+export const toggleBookmark = async (id) => {
+  const res = await api.post(`/posts/${id}/bookmark`);
+  return res.data.data;
+};
+
+/**
+ * One page of the logged-in user's saved posts, most recently saved first.
+ * @param {{ page?: number, limit?: number }} [params]
+ * @returns {Promise<PostPage>}
+ */
+export const getMyBookmarks = async (params) => {
+  const res = await api.get('/users/me/bookmarks', { params });
+  return { posts: res.data.data, pagination: res.data.pagination };
+};

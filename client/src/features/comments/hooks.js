@@ -59,11 +59,15 @@ const refreshIfGone = (refresh, postId) => (err) => {
   if (err.response?.status === 404) refresh(postId);
 };
 
-/** mutate(content) -> the new comment on post `postId` */
+/**
+ * mutate({ content, parentComment? }) -> the new comment on post `postId`;
+ * with parentComment, a reply to that top-level comment
+ */
 export const useAddComment = (postId) => {
   const refresh = useRefreshComments();
   return useMutation({
-    mutationFn: (content) => commentsApi.addComment(postId, content),
+    mutationFn: ({ content, parentComment }) =>
+      commentsApi.addComment(postId, content, parentComment),
     onSuccess: () => refresh(postId),
   });
 };

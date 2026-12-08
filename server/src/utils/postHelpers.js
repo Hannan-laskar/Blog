@@ -96,3 +96,24 @@ export const calcReadingTime = (content) => {
  * an admin.
  */
 export const canSeeDraft = (post, user) => user?.role === 'admin' || isOwner(post, user);
+
+/**
+ * A post as the API sends it: `likeCount` instead of the `likes` array (the
+ * ids of everyone who liked it stay private), plus `isLiked` and
+ * `isBookmarked` for `user` when given (null for a guest gives false).
+ * Accepts a lean object or a document.
+ *
+ * @example res.json({ success: true, data: toPostResponse(post, req.user) });
+ */
+export const toPostResponse = (post, user) => {
+  const obj = typeof post.toObject === 'function' ? post.toObject({ versionKey: false }) : post;
+  const { likes = [], ...rest } = obj;
+  return {
+    ...rest,
+    likeCount: likes.length,
+    ...(user !== undefined && {
+      isLiked: Boolean(user) && likes.some((id) => id.equals(user._id)),
+      isBookmarked: Boolean(user?.bookmarks?.some((id) => id.equals(obj._id))),
+    }),
+  };
+};

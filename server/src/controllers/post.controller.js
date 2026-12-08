@@ -1,14 +1,17 @@
 import { Category } from '../models/Category.js';
 import { Comment } from '../models/Comment.js';
 import { Post } from '../models/Post.js';
+import { User } from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
-import { checkOwnership } from '../utils/ownership.js';
+import { postViews } from '../utils/viewTracker.js';
+import { checkOwnership, isOwner } from '../utils/ownership.js';
 import { getPagination, paginationInfo } from '../utils/pagination.js';
 import {
   calcReadingTime,
   canSeeDraft,
   generateUniqueSlug,
   makeExcerpt,
+  toPostResponse,
 } from '../utils/postHelpers.js';
 
 // The only fields a client may set. Everything else (author, slug, likes,
@@ -58,7 +61,8 @@ const sendPostPage = async (req, res, filter, sort) => {
 
   res.json({
     success: true,
-    data: posts,
+    // likeCount, not who liked each post
+    data: posts.map((post) => toPostResponse(post)),
     pagination: paginationInfo(pageInfo, total),
   });
 };
@@ -83,10 +87,24 @@ const readFilter = (query, name) => {
 
 const MAX_SEARCH_LENGTH = 100;
 
-// GET /api/posts?search=<text>&category=<slug>&tag=<tag>&author=<id>&page=&limit=
-// Published posts, newest first; with ?search, best matches first. The
-// filters can be combined.
+// ?sort= values. Each ends with _id, so the order is always the same.
+const SORTS = {
+  latest: { publishedAt: -1, _id: -1 },
+  // Most viewed first; equally viewed posts newest first
+  popular: { views: -1, publishedAt: -1, _id: -1 },
+};
+
+// GET /api/posts?search=<text>&category=<slug>&tag=<tag>&author=<id>&sort=&page=&limit=
+// Published posts, newest first (?sort=latest, the default) or most viewed
+// first (?sort=popular); with ?search, best matches first unless a sort is
+// given. The filters can be combined.
 export const getPosts = async (req, res) => {
+  const sort = readFilter(req.query, 'sort');
+  if (sort !== undefined && !Object.hasOwn(SORTS, sort)) {
+    throw new ApiError(400, 'Validation failed', [
+      { field: 'sort', message: `Sort must be one of: ${Object.keys(SORTS).join(', ')}` },
+    ]);
+  }
   const search = readFilter(req.query, 'search');
   const category = readFilter(req.query, 'category');
   // Tags are stored lowercase; allow ?tag=%23React as well as ?tag=react
@@ -123,15 +141,18 @@ export const getPosts = async (req, res) => {
     // ignores case and common words, matches word stems, and supports
     // "exact phrases" and -excluded words.
     filter.$text = { $search: search };
-    // Most relevant first; equally relevant posts newest first
-    return sendPostPage(req, res, filter, {
-      score: { $meta: 'textScore' },
-      publishedAt: -1,
-      _id: -1,
-    });
+    // Most relevant first (equally relevant posts newest first), unless the
+    // client asked for a sort
+    if (!sort) {
+      return sendPostPage(req, res, filter, {
+        score: { $meta: 'textScore' },
+        publishedAt: -1,
+        _id: -1,
+      });
+    }
   }
 
-  return sendPostPage(req, res, filter, { publishedAt: -1, _id: -1 });
+  return sendPostPage(req, res, filter, SORTS[sort ?? 'latest']);
 };
 
 const STATUSES = ['draft', 'published'];
@@ -150,6 +171,19 @@ export const getMyPosts = (req, res) => {
   return sendPostPage(req, res, filter, { updatedAt: -1, _id: -1 });
 };
 
+/**
+ * Whether opening `post` now is a new view: published posts only, never the
+ * author reading their own post, and once per viewer (the user, or for
+ * guests their IP address) per post every 30 minutes, so reloads and
+ * refetches of the page don't count again.
+ */
+const shouldCountView = (post, req) => {
+  if (post.status !== 'published') return false;
+  if (req.user && isOwner(post, req.user)) return false;
+  const viewer = req.user ? `user:${req.user._id}` : `ip:${req.ip}`;
+  return postViews.shouldCount(String(post._id), viewer);
+};
+
 // GET /api/posts/:slug (optionalAuth)
 export const getPostBySlug = async (req, res) => {
   const post = await Post.findOne({ slug: req.params.slug.toLowerCase() })
@@ -163,7 +197,14 @@ export const getPostBySlug = async (req, res) => {
     throw new ApiError(404, 'Post not found');
   }
 
-  res.json({ success: true, data: post });
+  if (shouldCountView(post, req)) {
+    await Post.updateOne({ _id: post._id }, { $inc: { views: 1 } });
+    // Send the count including this view
+    post.views += 1;
+  }
+
+  // isLiked: whether the logged-in user (if any) likes it
+  res.json({ success: true, data: toPostResponse(post, req.user ?? null) });
 };
 
 /**
@@ -204,7 +245,7 @@ export const createPost = async (req, res) => {
   await saveWithSlug(post, true);
   await populatePost(post);
 
-  res.status(201).json({ success: true, data: post });
+  res.status(201).json({ success: true, data: toPostResponse(post, req.user) });
 };
 
 /**
@@ -252,7 +293,7 @@ export const updatePost = async (req, res) => {
   await saveWithSlug(post, titleChanged);
   await populatePost(post);
 
-  res.json({ success: true, data: post });
+  res.json({ success: true, data: toPostResponse(post, req.user) });
 };
 
 // DELETE /api/posts/:id (protect)
@@ -262,7 +303,81 @@ export const deletePost = async (req, res) => {
   // Post first: if deleting the comments then fails, they are left
   // unreachable (their post is gone) rather than the post losing its comments
   await post.deleteOne();
-  await Comment.deleteMany({ post: post._id });
+  await Promise.all([
+    Comment.deleteMany({ post: post._id }),
+    // Only the users who saved it (indexed), not every user
+    User.updateMany({ bookmarks: post._id }, { $pull: { bookmarks: post._id } }),
+  ]);
 
   res.json({ success: true, message: 'Post deleted' });
+};
+
+// POST /api/posts/:id/like (protect)
+// Likes the post, or takes the like back if the user already liked it.
+export const toggleLike = async (req, res) => {
+  const userId = req.user._id;
+
+  // One atomic update decides and applies the toggle inside MongoDB: if the
+  // user is in `likes`, filter them out ($pull), otherwise append them
+  // ($addToSet). A separate "is it liked?" read followed by an update could
+  // see a stale answer when the same user clicks twice quickly; this can't,
+  // and a user is never in `likes` twice.
+  const isLiked = { $in: [userId, '$likes'] };
+  const post = await Post.findOneAndUpdate(
+    // Only published posts can be liked; a draft gets the same 404 as a
+    // missing post. An invalid id is a CastError: also a 404.
+    { _id: req.params.id, status: 'published' },
+    [
+      {
+        $set: {
+          likes: {
+            $cond: [
+              isLiked,
+              { $filter: { input: '$likes', cond: { $ne: ['$$this', userId] } } },
+              { $concatArrays: ['$likes', [userId]] },
+            ],
+          },
+        },
+      },
+    ],
+    // updatePipeline: Mongoose only runs an update pipeline when asked to
+    { new: true, projection: { likes: 1 }, updatePipeline: true }
+  ).lean();
+  if (!post) throw new ApiError(404, 'Post not found');
+
+  const liked = post.likes.some((id) => id.equals(userId));
+  res.json({ success: true, data: { liked, likeCount: post.likes.length } });
+};
+
+// POST /api/posts/:id/bookmark (protect)
+// Saves the post to the user's bookmarks, or removes it if already saved.
+export const toggleBookmark = async (req, res) => {
+  // Only published posts can be saved; a draft gets the same 404 as a
+  // missing post. An invalid id is a CastError: also a 404.
+  const post = await Post.exists({ _id: req.params.id, status: 'published' });
+  if (!post) throw new ApiError(404, 'Post not found');
+
+  // One atomic update, as for likes: remove the post if it's there,
+  // otherwise add it at the end (newest), so quick repeated clicks can't
+  // race and a post is never saved twice
+  const user = await User.findOneAndUpdate(
+    { _id: req.user._id },
+    [
+      {
+        $set: {
+          bookmarks: {
+            $cond: [
+              { $in: [post._id, '$bookmarks'] },
+              { $filter: { input: '$bookmarks', cond: { $ne: ['$$this', post._id] } } },
+              { $concatArrays: ['$bookmarks', [post._id]] },
+            ],
+          },
+        },
+      },
+    ],
+    { new: true, projection: { bookmarks: 1 }, updatePipeline: true }
+  ).lean();
+
+  const bookmarked = user.bookmarks.some((id) => id.equals(post._id));
+  res.json({ success: true, data: { bookmarked } });
 };

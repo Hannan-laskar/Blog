@@ -9,8 +9,9 @@ import { api } from './axios.js';
  */
 
 /**
- * One page of a post's comments, newest first, each with its author
- * ({ _id, name, avatar }, or null for a deleted account).
+ * One page of a post's top-level comments, newest first, each with its
+ * author ({ _id, name, avatar }, or null for a deleted account) and its
+ * `replies` (oldest first). pagination counts top-level comments.
  * @param {string} postId
  * @param {number} [page]
  * @param {number} [limit]
@@ -21,9 +22,17 @@ export const getComments = async (postId, page = 1, limit) => {
   return { comments: res.data.data, pagination: res.data.pagination };
 };
 
-/** @returns {Promise<object>} the new comment */
-export const addComment = async (postId, content) => {
-  const res = await api.post(`/posts/${postId}/comments`, { content });
+/**
+ * Adds a comment, or a reply when `parentComment` (a top-level comment's id)
+ * is given.
+ * @returns {Promise<object>} the new comment
+ */
+export const addComment = async (postId, content, parentComment) => {
+  const res = await api.post(`/posts/${postId}/comments`, {
+    content,
+    // A reply: the top-level comment it answers
+    ...(parentComment && { parentComment }),
+  });
   return res.data.data;
 };
 

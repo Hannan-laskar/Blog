@@ -22,11 +22,15 @@ const findVisiblePost = async (req) => {
 };
 
 // GET /api/posts/:postId/comments?page=&limit= (optionalAuth)
-// Newest first, _id breaking ties so no comment appears on two pages
+// Top-level comments, newest first (_id breaking ties so none appears on two
+// pages), each with its `replies`, oldest first so they read as a
+// conversation. Pagination counts top-level comments only.
 export const getComments = async (req, res) => {
   const post = await findVisiblePost(req);
   const pageInfo = getPagination(req.query);
-  const filter = { post: post._id };
+  // Comments saved before replies existed have no parentComment at all;
+  // null matches those too
+  const filter = { post: post._id, parentComment: null };
 
   const [comments, total] = await Promise.all([
     Comment.find(filter)
@@ -39,10 +43,42 @@ export const getComments = async (req, res) => {
     Comment.countDocuments(filter),
   ]);
 
-  res.json({ success: true, data: comments, pagination: paginationInfo(pageInfo, total) });
+  // All replies to this page's comments in one query, then grouped
+  const replies = await Comment.find({ parentComment: { $in: comments.map((c) => c._id) } })
+    .sort({ createdAt: 1, _id: 1 })
+    .select('-__v')
+    .populate('author', AUTHOR_FIELDS)
+    .lean();
+  const repliesByParent = new Map();
+  for (const reply of replies) {
+    const key = String(reply.parentComment);
+    repliesByParent.set(key, [...(repliesByParent.get(key) ?? []), reply]);
+  }
+
+  res.json({
+    success: true,
+    data: comments.map((c) => ({ ...c, replies: repliesByParent.get(String(c._id)) ?? [] })),
+    pagination: paginationInfo(pageInfo, total),
+  });
+};
+
+/**
+ * The comment a new reply answers: it must exist, be on the same post, and
+ * be a top-level comment (replies go one level deep). 400 otherwise.
+ */
+const findParentComment = async (parentId, postId) => {
+  const parent = await Comment.findById(parentId).select('post parentComment').lean();
+  const fail = (message) =>
+    new ApiError(400, 'Validation failed', [{ field: 'parentComment', message }]);
+
+  if (!parent) throw fail('The comment you are replying to no longer exists');
+  if (!parent.post.equals(postId)) throw fail('That comment is on a different post');
+  if (parent.parentComment) throw fail('You can only reply to top-level comments');
+  return parent;
 };
 
 // POST /api/posts/:postId/comments (protect)
+// { content, parentComment? }: a comment, or a reply to one
 export const createComment = async (req, res) => {
   const post = await findVisiblePost(req);
   // Even the author can't comment on their own draft: comments are for readers
@@ -50,11 +86,17 @@ export const createComment = async (req, res) => {
     throw new ApiError(400, 'You can only comment on published posts');
   }
 
+  const parent = req.body.parentComment
+    ? await findParentComment(req.body.parentComment, post._id)
+    : null;
+
   const comment = await Comment.create({
     content: req.body.content,
     post: post._id,
     author: req.user._id,
+    parentComment: parent?._id ?? null,
   });
+  // commentCount counts replies too: it's every comment on the post
   await Post.updateOne({ _id: post._id }, { $inc: { commentCount: 1 } });
   await comment.populate('author', AUTHOR_FIELDS);
 
@@ -92,14 +134,21 @@ export const deleteComment = async (req, res) => {
   // deleteOne's result says whether this request removed it, so two deletes
   // racing each other only lower the count once
   const { deletedCount } = await Comment.deleteOne({ _id: comment._id });
-  if (deletedCount) {
-    // The filter keeps the count from going below 0 (updateOne skips the
-    // schema's min validator)
-    await Post.updateOne(
-      { _id: comment.post, commentCount: { $gt: 0 } },
-      { $inc: { commentCount: -1 } }
-    );
-  }
+  if (!deletedCount) throw new ApiError(404, 'Comment not found');
+
+  // A top-level comment takes its replies with it
+  const { deletedCount: repliesDeleted } = comment.parentComment
+    ? { deletedCount: 0 }
+    : await Comment.deleteMany({ parentComment: comment._id });
+
+  // Lower the count by what was actually removed, never below 0 (a pipeline
+  // update, since $inc can't clamp; updateOne skips the schema's min check)
+  const removed = 1 + repliesDeleted;
+  await Post.updateOne(
+    { _id: comment.post },
+    [{ $set: { commentCount: { $max: [0, { $subtract: ['$commentCount', removed] }] } } }],
+    { updatePipeline: true }
+  );
 
   res.json({ success: true, message: 'Comment deleted' });
 };

@@ -5,6 +5,9 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../hooks/useAuth.js';
 import { useDeletePost, usePost } from '../features/posts/hooks.js';
 import CommentSection from '../features/comments/CommentSection.jsx';
+import LikeButton from '../features/posts/LikeButton.jsx';
+import BookmarkButton from '../features/posts/BookmarkButton.jsx';
+import PostStats from '../features/posts/PostStats.jsx';
 import MarkdownRenderer from '../components/MarkdownRenderer.jsx';
 import Avatar from '../components/ui/Avatar.jsx';
 import AuthorLink from '../features/users/AuthorLink.jsx';
@@ -100,6 +103,9 @@ function PostDetailPage() {
             </div>
           </div>
 
+          {/* Drafts have no readers yet */}
+          {!isDraft && <PostStats post={post} size="md" />}
+
           {canManagePost && (
             <div className="flex gap-2">
               <Link to={`/posts/${post.slug}/edit`} className={buttonClass('secondary', 'sm')}>
@@ -119,6 +125,14 @@ function PostDetailPage() {
       </header>
 
       <MarkdownRenderer content={post.content} className="mt-8" />
+
+      {/* Drafts can't be liked or saved (the API answers 404) */}
+      {!isDraft && (
+        <div className="mt-10 flex items-center gap-3">
+          <LikeButton post={post} slug={slug} />
+          <BookmarkButton post={post} slug={slug} />
+        </div>
+      )}
 
       {post.tags.length > 0 && (
         <ul className="mt-10 flex flex-wrap gap-2" aria-label="Tags">

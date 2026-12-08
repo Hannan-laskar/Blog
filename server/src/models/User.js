@@ -40,6 +40,9 @@ const userSchema = new mongoose.Schema(
     },
     // false = banned; checked by the auth middleware
     isActive: { type: Boolean, default: true },
+    // Saved posts, oldest first (newest at the end). Private: only the user
+    // sees them, through GET /api/users/me/bookmarks.
+    bookmarks: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Post' }],
   },
   {
     timestamps: true,
@@ -48,11 +51,16 @@ const userSchema = new mongoose.Schema(
       transform(doc, ret) {
         delete ret.password;
         delete ret.__v;
+        // Can grow long; pages ask for isBookmarked or the bookmarks list
+        delete ret.bookmarks;
         return ret;
       },
     },
   }
 );
+
+// Finding who saved a post, to remove it from their bookmarks when it's deleted
+userSchema.index({ bookmarks: 1 });
 
 // Hash the password when it's new or changed (not on every save).
 // Mongoose 9 pre hooks are async functions and no longer take next().

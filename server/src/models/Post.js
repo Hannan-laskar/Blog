@@ -75,8 +75,14 @@ const postSchema = new mongoose.Schema(
   {
     timestamps: true,
     toJSON: {
+      // A safety net: controllers send toPostResponse(), but a post sent any
+      // other way still never shows who liked it, only how many
       transform(doc, ret) {
         delete ret.__v;
+        if (Array.isArray(ret.likes)) {
+          ret.likeCount = ret.likes.length;
+          delete ret.likes;
+        }
         return ret;
       },
     },
@@ -86,6 +92,8 @@ const postSchema = new mongoose.Schema(
 // Indexes for the common queries:
 // home feed: published posts, newest first
 postSchema.index({ status: 1, publishedAt: -1 });
+// "Popular" tab and widget: most viewed first
+postSchema.index({ status: 1, views: -1, publishedAt: -1 });
 // an author's posts (dashboard, profile)
 postSchema.index({ author: 1, createdAt: -1 });
 // filter by tag or category

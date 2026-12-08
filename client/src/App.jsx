@@ -14,6 +14,7 @@ import SearchPage from './pages/SearchPage.jsx';
 import CreatePostPage from './pages/CreatePostPage.jsx';
 import EditPostPage from './pages/EditPostPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
+import BookmarksPage from './pages/BookmarksPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
 function App() {
@@ -40,6 +41,7 @@ function App() {
           <Route path="/posts/new" element={<CreatePostPage />} />
           <Route path="/posts/:slug/edit" element={<EditPostPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/bookmarks" element={<BookmarksPage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

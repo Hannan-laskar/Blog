@@ -3,6 +3,7 @@ import { format } from 'date-fns';
 import Avatar from '../../components/ui/Avatar.jsx';
 import AuthorLink from '../users/AuthorLink.jsx';
 import Highlight from '../../components/ui/Highlight.jsx';
+import PostStats from './PostStats.jsx';
 
 // Shown when a post has no cover image
 function CoverPlaceholder() {
@@ -78,6 +79,8 @@ function PostCard({ post, highlight = [] }) {
             </p>
           </div>
         </div>
+
+        <PostStats post={post} className="mt-4 border-t border-gray-100 pt-3" />
       </div>
     </article>
   );

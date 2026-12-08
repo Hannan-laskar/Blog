@@ -58,6 +58,9 @@ function UserMenu() {
           <Link to="/dashboard" className={itemClass} onClick={close}>
             Dashboard
           </Link>
+          <Link to="/bookmarks" className={itemClass} onClick={close}>
+            Bookmarks
+          </Link>
           <Link to="/settings" className={itemClass} onClick={close}>
             Settings
           </Link>

@@ -35,11 +35,14 @@ function CommentFormArea({ post }) {
     );
   }
 
-  return <CommentForm onSubmit={(content) => addComment.mutateAsync(content)} />;
+  return <CommentForm onSubmit={(content) => addComment.mutateAsync({ content })} />;
 }
 
 /** A post's comments: heading with the count, the form, the list, "Load more". */
 function CommentSection({ post }) {
+  const { user } = useAuth();
+  // Replies, like comments, are for logged-in readers of published posts
+  const canReply = Boolean(user) && post.status === 'published';
   const {
     data,
     isPending,
@@ -51,8 +54,9 @@ function CommentSection({ post }) {
     isFetchingNextPage,
   } = useComments(post._id);
 
-  // The list's total is the freshest; until it loads, use the post's copy
-  const count = data?.total ?? post.commentCount;
+  // Every comment, replies included (the list's own total counts only
+  // top-level ones, for paging). The post is refetched after each change.
+  const count = post.commentCount;
 
   return (
     <section
@@ -80,7 +84,12 @@ function CommentSection({ post }) {
         <>
           <ul className="mt-4 divide-y divide-gray-200">
             {data.comments.map((comment) => (
-              <CommentItem key={comment._id} comment={comment} postId={post._id} />
+              <CommentItem
+                key={comment._id}
+                comment={comment}
+                postId={post._id}
+                canReply={canReply}
+              />
             ))}
           </ul>
 
