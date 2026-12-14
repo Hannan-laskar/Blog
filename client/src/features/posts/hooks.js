@@ -49,7 +49,8 @@ export const useMyPosts = (params) =>
 export const useCategories = () =>
   useQuery({
     queryKey: categoryKeys.all,
-    queryFn: getCategories,
+    // A wrapper, so React Query's context object isn't passed as params
+    queryFn: () => getCategories(),
     staleTime: 10 * 60_000,
   });
 

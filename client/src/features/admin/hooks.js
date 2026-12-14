@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import * as adminApi from '../../api/admin.api.js';
 import { deletePost } from '../../api/posts.api.js';
 import { deleteComment } from '../../api/comments.api.js';
+import * as categoriesApi from '../../api/categories.api.js';
 
 /** Query keys: everything in the admin panel starts with 'admin' */
 export const adminKeys = {
@@ -114,4 +115,51 @@ export const useAdminDeleteComment = () => {
     onSettled: () =>
       refresh([adminKeys.commentsAll, adminKeys.postsAll, ['posts'], ['myPosts'], ['comments']]),
   });
+};
+
+/**
+ * Every category with its published post count. Under ['categories'], so
+ * invalidating that key refreshes this and the site's own category list
+ * (navbar dropdown, sidebar) together.
+ */
+export const useAdminCategories = () =>
+  useQuery({
+    queryKey: ['categories', 'withCounts'],
+    queryFn: () => categoriesApi.getCategories({ withCounts: true }),
+  });
+
+// After a category change: every category list, the overview's total, and
+// posts (cards and pages show the category's name and link)
+const useRefreshCategories = () => {
+  const queryClient = useQueryClient();
+  const refresh = useRefreshAdmin();
+  return () =>
+    Promise.all([
+      // refetchType 'all': also the lists not on screen right now (the
+      // navbar dropdown loads only when opened), so they never show the old
+      // categories first. They're tiny.
+      queryClient.invalidateQueries({ queryKey: ['categories'], refetchType: 'all' }),
+      refresh([adminKeys.postsAll, ['posts'], ['myPosts']]),
+    ]);
+};
+
+/** mutate({ name, description? }) -> the new category */
+export const useCreateCategory = () => {
+  const refresh = useRefreshCategories();
+  return useMutation({ mutationFn: categoriesApi.createCategory, onSettled: () => refresh() });
+};
+
+/** mutate({ id, data: { name?, description? } }) -> the updated category */
+export const useUpdateCategory = () => {
+  const refresh = useRefreshCategories();
+  return useMutation({
+    mutationFn: ({ id, data }) => categoriesApi.updateCategory(id, data),
+    onSettled: () => refresh(),
+  });
+};
+
+/** mutate(id) -> { postsUncategorized } */
+export const useDeleteCategory = () => {
+  const refresh = useRefreshCategories();
+  return useMutation({ mutationFn: categoriesApi.deleteCategory, onSettled: () => refresh() });
 };
