@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../hooks/useAuth.js';
-import { useDebounce } from '../../hooks/useDebounce.js';
 import {
   useAdminUsers,
   useDeleteUser,
@@ -16,12 +15,18 @@ import Button from '../../components/ui/Button.jsx';
 import ConfirmDialog from '../../components/ui/ConfirmDialog.jsx';
 import ErrorState from '../../components/ui/ErrorState.jsx';
 import Pagination from '../../components/ui/Pagination.jsx';
-import { SearchIcon } from '../../components/layout/SearchForm.jsx';
+import {
+  EmptyRow,
+  SearchBox,
+  Select,
+  TABLE,
+  TABLE_WRAP,
+  THEAD,
+} from '../../features/admin/tableControls.jsx';
+import { useTableSearch } from '../../features/admin/useTableSearch.js';
 
 const PAGE_SIZE = 20;
 const ROLES = ['user', 'author', 'admin'];
-const SELECT =
-  'rounded-lg border border-gray-300 bg-white py-1.5 pr-8 pl-3 text-sm text-gray-900 focus:border-brand-500 focus:ring-2 focus:ring-brand-200 focus:outline-none disabled:bg-gray-100 disabled:text-gray-500';
 
 function StatusBadge({ active }) {
   return active ? (
@@ -42,15 +47,20 @@ function UserRow({ user, isMe }) {
   const deleteUser = useDeleteUser();
   const [confirm, setConfirm] = useState(null); // 'ban' | 'delete' | null
 
-  // While a new role saves, show it (the select is controlled by the
-  // server's data, which only changes once the save is done)
-  const role = updateRole.isPending ? updateRole.variables.role : user.role;
+  // The role being saved, shown from the moment it's picked (the select is
+  // controlled by the server's data, which only changes once the save and
+  // refetch are done). Cleared when the save settles: on success the data
+  // has the new role; on failure the old one shows again.
+  const [pendingRole, setPendingRole] = useState(null);
+  const role = pendingRole ?? user.role;
 
   const changeRole = (e) => {
     const next = e.target.value;
+    setPendingRole(next);
     updateRole.mutate(
       { id: user._id, role: next },
       {
+        onSettled: () => setPendingRole(null),
         onSuccess: () =>
           toast.success(`${user.name} is now ${next === 'admin' ? 'an' : 'a'} ${next}`),
         onError: (err) => toast.error(`Couldn't change the role: ${getErrorMessage(err)}`),
@@ -104,21 +114,20 @@ function UserRow({ user, isMe }) {
         </div>
       </td>
       <td className="px-4 py-3">
-        <select
+        <Select
           value={role}
           onChange={changeRole}
           // An admin can't change their own role (the API refuses too)
-          disabled={isMe || updateRole.isPending}
-          aria-label={`Role of ${user.name}`}
+          disabled={isMe || pendingRole !== null}
+          label={`Role of ${user.name}`}
           title={isMe ? "You can't change your own role" : undefined}
-          className={SELECT}
         >
           {ROLES.map((r) => (
             <option key={r} value={r}>
               {r[0].toUpperCase() + r.slice(1)}
             </option>
           ))}
-        </select>
+        </Select>
       </td>
       <td className="px-4 py-3">
         <StatusBadge active={user.isActive} />
@@ -182,19 +191,9 @@ function UserRow({ user, isMe }) {
 /** /admin/users: search, filter and manage every account. */
 function AdminUsers() {
   const { user: me } = useAuth();
-  const [text, setText] = useState('');
+  const { text, setText, search, page, setPage, filterChanged } = useTableSearch();
   const [role, setRole] = useState('');
   const [status, setStatus] = useState('');
-  const [page, setPage] = useState(1);
-  const search = useDebounce(text.trim(), 300);
-
-  // A new search goes back to page 1 (done while rendering, so the old page
-  // number is never sent with the new search)
-  const [lastSearch, setLastSearch] = useState(search);
-  if (search !== lastSearch) {
-    setLastSearch(search);
-    setPage(1);
-  }
 
   const params = {
     ...(search && { search }),
@@ -220,26 +219,19 @@ function AdminUsers() {
       </header>
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row">
-        <div className="relative flex-1">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
-          <input
-            type="search"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Search by name or email…"
-            aria-label="Search users by name or email"
-            maxLength={100}
-            className="block w-full rounded-lg border border-gray-300 bg-white py-2 pr-3 pl-9 text-sm text-gray-900 placeholder:text-gray-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-200 focus:outline-none"
-          />
-        </div>
-        <select
+        <SearchBox
+          value={text}
+          onChange={setText}
+          label="Search users by name or email"
+          placeholder="Search by name or email…"
+        />
+        <Select
+          label="Filter by role"
           value={role}
           onChange={(e) => {
             setRole(e.target.value);
-            setPage(1);
+            filterChanged();
           }}
-          aria-label="Filter by role"
-          className={SELECT}
         >
           <option value="">All roles</option>
           {ROLES.map((r) => (
@@ -247,20 +239,19 @@ function AdminUsers() {
               {r[0].toUpperCase() + r.slice(1)}s
             </option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
+          label="Filter by status"
           value={status}
           onChange={(e) => {
             setStatus(e.target.value);
-            setPage(1);
+            filterChanged();
           }}
-          aria-label="Filter by status"
-          className={SELECT}
         >
           <option value="">Any status</option>
           <option value="active">Active</option>
           <option value="banned">Banned</option>
-        </select>
+        </Select>
       </div>
 
       {isError ? (
@@ -269,11 +260,11 @@ function AdminUsers() {
         <>
           {/* Scrolls sideways on narrow screens instead of squashing */}
           <div
-            className={`overflow-x-auto rounded-xl bg-white ring-1 ring-gray-200 ${isPlaceholderData ? 'opacity-60' : ''}`}
+            className={`${TABLE_WRAP} ${isPlaceholderData ? 'opacity-60' : ''}`}
             aria-busy={isPending || isPlaceholderData || undefined}
           >
-            <table className="min-w-full divide-y divide-gray-200 text-left">
-              <thead className="bg-gray-50 text-xs font-medium tracking-wide text-gray-500 uppercase">
+            <table className={TABLE}>
+              <thead className={THEAD}>
                 <tr>
                   <th scope="col" className="py-3 pr-4 pl-4">
                     User
@@ -297,17 +288,11 @@ function AdminUsers() {
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {isPending ? (
-                  <tr>
-                    <td colSpan={6} className="px-4 py-12 text-center text-gray-500">
-                      Loading users…
-                    </td>
-                  </tr>
+                  <EmptyRow colSpan={6}>Loading users…</EmptyRow>
                 ) : data.users.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-4 py-12 text-center text-gray-500">
-                      {filtered ? 'No users match these filters.' : 'No users yet.'}
-                    </td>
-                  </tr>
+                  <EmptyRow colSpan={6}>
+                    {filtered ? 'No users match these filters.' : 'No users yet.'}
+                  </EmptyRow>
                 ) : (
                   data.users.map((u) => <UserRow key={u._id} user={u} isMe={u._id === me._id} />)
                 )}

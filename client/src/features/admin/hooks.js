@@ -1,5 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as adminApi from '../../api/admin.api.js';
+import { deletePost } from '../../api/posts.api.js';
+import { deleteComment } from '../../api/comments.api.js';
 
 /** Query keys: everything in the admin panel starts with 'admin' */
 export const adminKeys = {
@@ -7,6 +9,10 @@ export const adminKeys = {
   stats: ['admin', 'stats'],
   usersAll: ['admin', 'users'],
   users: (params = {}) => ['admin', 'users', params],
+  postsAll: ['admin', 'posts'],
+  posts: (params = {}) => ['admin', 'posts', params],
+  commentsAll: ['admin', 'comments'],
+  comments: (params = {}) => ['admin', 'comments', params],
 };
 
 /** Site stats for the overview page */
@@ -57,5 +63,55 @@ export const useDeleteUser = () => {
   return useMutation({
     mutationFn: adminApi.deleteUser,
     onSettled: () => refresh([['posts'], ['myPosts'], ['comments'], ['users']]),
+  });
+};
+
+/** One page of every post, drafts included */
+export const useAdminPosts = (params) =>
+  useQuery({
+    queryKey: adminKeys.posts(params),
+    queryFn: () => adminApi.getAdminPosts(params),
+    placeholderData: keepPreviousData,
+  });
+
+/** One page of the newest comments, replies included */
+export const useAdminComments = (params) =>
+  useQuery({
+    queryKey: adminKeys.comments(params),
+    queryFn: () => adminApi.getAdminComments(params),
+    placeholderData: keepPreviousData,
+  });
+
+/**
+ * mutate(postId): deletes any post (with its comments). The post was
+ * everywhere: the site's lists, comments, bookmarks and the admin pages.
+ */
+export const useAdminDeletePost = () => {
+  const refresh = useRefreshAdmin();
+  return useMutation({
+    mutationFn: deletePost,
+    onSettled: () =>
+      refresh([
+        adminKeys.postsAll,
+        adminKeys.commentsAll,
+        ['posts'],
+        ['myPosts'],
+        ['comments'],
+        ['bookmarks'],
+        ['users'],
+      ]),
+  });
+};
+
+/**
+ * mutate(commentId): deletes any comment (a top-level one with its
+ * replies). Posts store a comment count, so they refresh too.
+ */
+export const useAdminDeleteComment = () => {
+  const refresh = useRefreshAdmin();
+  return useMutation({
+    mutationFn: deleteComment,
+    onSettled: () =>
+      refresh([adminKeys.commentsAll, adminKeys.postsAll, ['posts'], ['myPosts'], ['comments']]),
   });
 };

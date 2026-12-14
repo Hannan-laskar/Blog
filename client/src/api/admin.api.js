@@ -42,3 +42,24 @@ export const deleteUser = async (id) => {
   const res = await api.delete(`/admin/users/${id}`);
   return res.data.data;
 };
+
+/**
+ * One page of every post (drafts included), most recently changed first.
+ * Delete with deletePost from posts.api.js (admins may delete any post).
+ * @param {{ status?: 'draft' | 'published', search?: string, page?: number, limit?: number }} [params]
+ */
+export const getAdminPosts = async (params) => {
+  const res = await api.get('/admin/posts', { params });
+  return { posts: res.data.data, pagination: res.data.pagination };
+};
+
+/**
+ * One page of the newest comments, replies included, each with its author
+ * and post ({ title, slug, status }, or null). Delete with deleteComment from
+ * comments.api.js.
+ * @param {{ search?: string, page?: number, limit?: number }} [params]
+ */
+export const getAdminComments = async (params) => {
+  const res = await api.get('/admin/comments', { params });
+  return { comments: res.data.data, pagination: res.data.pagination };
+};
