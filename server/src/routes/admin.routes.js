@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { getStats } from '../controllers/admin.controller.js';
 import { authorize, protect } from '../middleware/auth.js';
 
 // Mounted at /api/admin. Every route below needs a logged-in admin: the
@@ -8,6 +9,6 @@ const router = Router();
 
 router.use(protect, authorize('admin'));
 
-// Admin routes are added here in the next steps (stats, users, moderation)
+router.get('/stats', getStats);
 
 export default router;
