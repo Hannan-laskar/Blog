@@ -37,7 +37,9 @@ const postSchema = new mongoose.Schema(
     },
     coverImage: { type: String, trim: true, default: '' },
 
-    author: { type: ObjectId, ref: 'User', required: true },
+    // Always set when a post is created. null once the author's account is
+    // deleted: the post stays, shown as by "Deleted user"
+    author: { type: ObjectId, ref: 'User', default: null },
     category: { type: ObjectId, ref: 'Category', default: null },
 
     tags: {

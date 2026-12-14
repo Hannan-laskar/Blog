@@ -1,11 +1,23 @@
 import { Router } from 'express';
-import { getCategories } from '../controllers/category.controller.js';
+import {
+  createCategory,
+  deleteCategory,
+  getCategories,
+  updateCategory,
+} from '../controllers/category.controller.js';
+import { authorize, protect } from '../middleware/auth.js';
+import { validate } from '../middleware/validate.js';
+import { createCategoryRules, updateCategoryRules } from '../validators/category.validators.js';
 
 // Mounted at /api/categories
 const router = Router();
 
+// Anyone can read; only admins can change
 router.get('/', getCategories);
 
-// Admin create/update/delete arrive in 7.5
+const adminOnly = [protect, authorize('admin')];
+router.post('/', adminOnly, createCategoryRules, validate, createCategory);
+router.patch('/:id', adminOnly, updateCategoryRules, validate, updateCategory);
+router.delete('/:id', adminOnly, deleteCategory);
 
 export default router;

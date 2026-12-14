@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import adminRoutes from './admin.routes.js';
 import authRoutes from './auth.routes.js';
 import categoryRoutes from './category.routes.js';
 import commentRoutes from './comment.routes.js';
@@ -19,8 +20,6 @@ router.use('/posts', postRoutes);
 router.use('/comments', commentRoutes);
 router.use('/users', userRoutes);
 router.use('/uploads', uploadRoutes);
-
-// Feature routers, added as each phase is built:
-// router.use('/admin', adminRoutes);           // Phase 7
+router.use('/admin', adminRoutes);
 
 export default router;

@@ -47,3 +47,20 @@ export const updateProfileRules = [
     .isLength({ max: 500 })
     .withMessage('Avatar URL is too long'),
 ];
+
+export const ROLES = ['user', 'author', 'admin'];
+
+// PATCH /api/admin/users/:id/role: { role }
+export const roleRules = [
+  body('role')
+    .isIn(ROLES)
+    .withMessage(`Role must be one of: ${ROLES.join(', ')}`),
+];
+
+// PATCH /api/admin/users/:id/status: { isActive } (false bans, true unbans).
+// An explicit value rather than a toggle, so sending it twice is harmless.
+export const statusRules = [
+  body('isActive')
+    .custom((value) => typeof value === 'boolean')
+    .withMessage('isActive must be true or false'),
+];

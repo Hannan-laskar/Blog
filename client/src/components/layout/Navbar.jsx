@@ -44,6 +44,12 @@ function Navbar() {
               <NavLink to="/posts/new" className={navLinkClass}>
                 Write
               </NavLink>
+              {/* Only admins see it; the panel itself also checks */}
+              {user.role === 'admin' && (
+                <NavLink to="/admin" className={navLinkClass}>
+                  Admin
+                </NavLink>
+              )}
               <div className="ml-2">
                 <UserMenu />
               </div>

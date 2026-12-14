@@ -198,7 +198,8 @@ export const getPostBySlug = async (req, res) => {
   }
 
   if (shouldCountView(post, req)) {
-    await Post.updateOne({ _id: post._id }, { $inc: { views: 1 } });
+    // timestamps: false: a view isn't an edit (updatedAt stays put)
+    await Post.updateOne({ _id: post._id }, { $inc: { views: 1 } }, { timestamps: false });
     // Send the count including this view
     post.views += 1;
   }
@@ -306,7 +307,11 @@ export const deletePost = async (req, res) => {
   await Promise.all([
     Comment.deleteMany({ post: post._id }),
     // Only the users who saved it (indexed), not every user
-    User.updateMany({ bookmarks: post._id }, { $pull: { bookmarks: post._id } }),
+    User.updateMany(
+      { bookmarks: post._id },
+      { $pull: { bookmarks: post._id } },
+      { timestamps: false }
+    ),
   ]);
 
   res.json({ success: true, message: 'Post deleted' });
@@ -340,8 +345,9 @@ export const toggleLike = async (req, res) => {
         },
       },
     ],
-    // updatePipeline: Mongoose only runs an update pipeline when asked to
-    { new: true, projection: { likes: 1 }, updatePipeline: true }
+    // updatePipeline: Mongoose only runs an update pipeline when asked to.
+    // timestamps: false: a like isn't an edit, so updatedAt stays put
+    { new: true, projection: { likes: 1 }, updatePipeline: true, timestamps: false }
   ).lean();
   if (!post) throw new ApiError(404, 'Post not found');
 
@@ -375,7 +381,8 @@ export const toggleBookmark = async (req, res) => {
         },
       },
     ],
-    { new: true, projection: { bookmarks: 1 }, updatePipeline: true }
+    // timestamps: false: saving a post isn't an edit of the user's profile
+    { new: true, projection: { bookmarks: 1 }, updatePipeline: true, timestamps: false }
   ).lean();
 
   const bookmarked = user.bookmarks.some((id) => id.equals(post._id));

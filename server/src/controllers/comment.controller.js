@@ -96,8 +96,9 @@ export const createComment = async (req, res) => {
     author: req.user._id,
     parentComment: parent?._id ?? null,
   });
-  // commentCount counts replies too: it's every comment on the post
-  await Post.updateOne({ _id: post._id }, { $inc: { commentCount: 1 } });
+  // commentCount counts replies too: it's every comment on the post.
+  // timestamps: false: a new comment isn't an edit of the post
+  await Post.updateOne({ _id: post._id }, { $inc: { commentCount: 1 } }, { timestamps: false });
   await comment.populate('author', AUTHOR_FIELDS);
 
   res.status(201).json({ success: true, data: comment });
@@ -147,7 +148,8 @@ export const deleteComment = async (req, res) => {
   await Post.updateOne(
     { _id: comment.post },
     [{ $set: { commentCount: { $max: [0, { $subtract: ['$commentCount', removed] }] } } }],
-    { updatePipeline: true }
+    // timestamps: false: not an edit of the post
+    { updatePipeline: true, timestamps: false }
   );
 
   res.json({ success: true, message: 'Comment deleted' });

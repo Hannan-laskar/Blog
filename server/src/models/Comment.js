@@ -13,7 +13,9 @@ const commentSchema = new mongoose.Schema(
       maxlength: [MAX_COMMENT_LENGTH, `Comment must be at most ${MAX_COMMENT_LENGTH} characters`],
     },
     post: { type: ObjectId, ref: 'Post', required: true },
-    author: { type: ObjectId, ref: 'User', required: true },
+    // Always set when a comment is created; null once the author's account
+    // is deleted (the comment stays, shown as by "Deleted user")
+    author: { type: ObjectId, ref: 'User', default: null },
     // The comment this one replies to; null for a top-level comment. Only one
     // level: a reply's parent is always a top-level comment.
     parentComment: { type: ObjectId, ref: 'Comment', default: null },
