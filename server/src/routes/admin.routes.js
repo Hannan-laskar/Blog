@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import {
   deleteUser,
+  getAllComments,
+  getAllPosts,
   getStats,
   getUsers,
   updateUserRole,
@@ -23,5 +25,10 @@ router.get('/users', getUsers);
 router.patch('/users/:id/role', roleRules, validate, updateUserRole);
 router.patch('/users/:id/status', statusRules, validate, updateUserStatus);
 router.delete('/users/:id', deleteUser);
+
+// Content moderation: these list everything; removing uses the normal
+// DELETE /api/posts/:id and DELETE /api/comments/:id, which allow admins
+router.get('/posts', getAllPosts);
+router.get('/comments', getAllComments);
 
 export default router;

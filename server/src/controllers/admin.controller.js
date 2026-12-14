@@ -5,6 +5,7 @@ import { User } from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
 import { escapeRegExp } from '../utils/escapeRegExp.js';
 import { getPagination, paginationInfo } from '../utils/pagination.js';
+import { toPostResponse } from '../utils/postHelpers.js';
 import { ROLES } from '../validators/user.validators.js';
 
 const MONTHS = 6;
@@ -106,25 +107,28 @@ const readQuery = (query, name) => {
   return value.trim() || undefined;
 };
 
+// The search text from ?search=, as an escaped case-insensitive pattern
+const searchPattern = (query) => {
+  const search = readQuery(query, 'search');
+  if (!search) return undefined;
+  if (search.length > MAX_SEARCH_LENGTH) {
+    throw new ApiError(400, 'Validation failed', [
+      { field: 'search', message: `Search must be at most ${MAX_SEARCH_LENGTH} characters` },
+    ]);
+  }
+  return new RegExp(escapeRegExp(search), 'i');
+};
+
 // GET /api/admin/users?search=&role=&status=&page=&limit= (admin)
 // Every user, newest first, with how many posts each has written
 export const getUsers = async (req, res) => {
-  const search = readQuery(req.query, 'search');
+  const pattern = searchPattern(req.query);
   const role = readQuery(req.query, 'role');
   const status = readQuery(req.query, 'status');
 
   const filter = {};
-  if (search) {
-    if (search.length > MAX_SEARCH_LENGTH) {
-      throw new ApiError(400, 'Validation failed', [
-        { field: 'search', message: `Search must be at most ${MAX_SEARCH_LENGTH} characters` },
-      ]);
-    }
-    // Part of the name or email, any case. Escaped, so the user's text is
-    // matched literally (a search for "a.b" doesn't match "axb")
-    const pattern = new RegExp(escapeRegExp(search), 'i');
-    filter.$or = [{ name: pattern }, { email: pattern }];
-  }
+  // Part of the name or email, any case, matched literally
+  if (pattern) filter.$or = [{ name: pattern }, { email: pattern }];
   if (role) {
     if (!ROLES.includes(role)) {
       throw new ApiError(400, 'Validation failed', [
@@ -237,10 +241,13 @@ export const deleteUser = async (req, res) => {
   await Comment.deleteMany({ post: { $in: draftIds } });
   const deletedDrafts = await Post.deleteMany({ _id: { $in: draftIds } });
 
+  // Not edits: timestamps: false keeps updatedAt (a comment would otherwise
+  // show "(edited)", a post move up the "recently changed" lists)
+  const notAnEdit = { timestamps: false };
   const [keptPosts, keptComments] = await Promise.all([
-    Post.updateMany({ author: id, status: 'published' }, { $set: { author: null } }),
-    Comment.updateMany({ author: id }, { $set: { author: null } }),
-    Post.updateMany({ likes: id }, { $pull: { likes: id } }),
+    Post.updateMany({ author: id, status: 'published' }, { $set: { author: null } }, notAnEdit),
+    Comment.updateMany({ author: id }, { $set: { author: null } }, notAnEdit),
+    Post.updateMany({ likes: id }, { $pull: { likes: id } }, notAnEdit),
   ]);
 
   res.json({
@@ -252,4 +259,73 @@ export const deleteUser = async (req, res) => {
       commentsKept: keptComments.modifiedCount,
     },
   });
+};
+
+const POST_STATUSES = ['draft', 'published'];
+
+// GET /api/admin/posts?status=&search=&page=&limit= (admin)
+// Every post, other people's drafts included, most recently changed first.
+// search matches part of the title. Delete with DELETE /api/posts/:id, which
+// already lets admins remove any post.
+export const getAllPosts = async (req, res) => {
+  const status = readQuery(req.query, 'status');
+  const title = searchPattern(req.query);
+
+  const filter = {};
+  if (status) {
+    if (!POST_STATUSES.includes(status)) {
+      throw new ApiError(400, 'Validation failed', [
+        { field: 'status', message: 'Status must be draft or published' },
+      ]);
+    }
+    filter.status = status;
+  }
+  if (title) filter.title = title;
+
+  const pageInfo = getPagination(req.query);
+  const [posts, total] = await Promise.all([
+    Post.find(filter)
+      .sort({ updatedAt: -1, _id: -1 })
+      .skip(pageInfo.skip)
+      .limit(pageInfo.limit)
+      .select('-content -__v')
+      // Email too: admins may need to contact the author
+      .populate('author', 'name email avatar')
+      .populate('category', 'name slug')
+      .lean(),
+    Post.countDocuments(filter),
+  ]);
+
+  res.json({
+    success: true,
+    // likeCount, not who liked it
+    data: posts.map((post) => toPostResponse(post)),
+    pagination: paginationInfo(pageInfo, total),
+  });
+};
+
+// GET /api/admin/comments?search=&page=&limit= (admin)
+// The newest comments across the site, replies included, each with its
+// author and the post it's on. search matches part of the text. Delete with
+// DELETE /api/comments/:id, which already lets admins remove any comment.
+export const getAllComments = async (req, res) => {
+  const text = searchPattern(req.query);
+  const filter = text ? { content: text } : {};
+
+  const pageInfo = getPagination(req.query);
+  const [comments, total] = await Promise.all([
+    Comment.find(filter)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip(pageInfo.skip)
+      .limit(pageInfo.limit)
+      .select('-__v')
+      .populate('author', 'name email avatar')
+      // post is null if it was deleted without its comments (shouldn't
+      // happen, but the list mustn't break)
+      .populate('post', 'title slug status')
+      .lean(),
+    Comment.countDocuments(filter),
+  ]);
+
+  res.json({ success: true, data: comments, pagination: paginationInfo(pageInfo, total) });
 };
