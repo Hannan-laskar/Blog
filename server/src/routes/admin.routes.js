@@ -1,5 +1,13 @@
 import { Router } from 'express';
-import { getStats } from '../controllers/admin.controller.js';
+import {
+  deleteUser,
+  getStats,
+  getUsers,
+  updateUserRole,
+  updateUserStatus,
+} from '../controllers/admin.controller.js';
+import { validate } from '../middleware/validate.js';
+import { roleRules, statusRules } from '../validators/user.validators.js';
 import { authorize, protect } from '../middleware/auth.js';
 
 // Mounted at /api/admin. Every route below needs a logged-in admin: the
@@ -10,5 +18,10 @@ const router = Router();
 router.use(protect, authorize('admin'));
 
 router.get('/stats', getStats);
+
+router.get('/users', getUsers);
+router.patch('/users/:id/role', roleRules, validate, updateUserRole);
+router.patch('/users/:id/status', statusRules, validate, updateUserStatus);
+router.delete('/users/:id', deleteUser);
 
 export default router;
