@@ -9,7 +9,8 @@
     "format": "prettier --write \"src/**/*.js\" \"scripts/**/*.js\" \"*.js\"",
     "format:check": "prettier --check \"src/**/*.js\" \"scripts/**/*.js\" \"*.js\"",
     "seed": "node scripts/seed.js",
-    "seed:categories": "node scripts/seedCategories.js"
+    "seed:categories": "node scripts/seedCategories.js",
+    "make-admin": "node scripts/makeAdmin.js"
   },
   "keywords": [],
   "author": "",
